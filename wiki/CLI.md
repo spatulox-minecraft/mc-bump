@@ -69,6 +69,7 @@ Mutually exclusive. Without one, it updates and stops.
 | `--revert-compat` | Restore the claims from the snapshot, keeping the version bumps. |
 | `--bump-api` | One rung of the ladder: move the frozen API to the newest release for the current `minecraft_version`. |
 | `--bump-loader` | Same, for the loader. |
+| `--bump-buildtool` or `--bump-loom` | The build plugin rung, for a build that failed inside fabric-loom: move it to its newest stable release of any line that `java_version` can run, and the Gradle wrapper to what that release declares. See [when the build plugin itself breaks](Versions-and-compatibility#when-the-build-plugin-itself-breaks). |
 
 ### Flags
 

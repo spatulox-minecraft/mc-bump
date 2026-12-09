@@ -1,4 +1,4 @@
-"""gradle.properties and JSON metadata I/O, over one mod repository.
+"""gradle.properties, the Gradle wrapper, build logs and JSON metadata, over one mod repository.
 
 Every path is carried by ModPaths rather than by module level constants: mc-bump
 runs from its own checkout and edits SOMEONE ELSE'S repository, so "the repo" is
@@ -176,6 +176,70 @@ def gradle_version_key(version: str) -> tuple:
     while len(numbers) < 3:
         numbers.append(0)
     return (*numbers, 0 if suffix else 1)
+
+
+# --------------------------------------------------------------------------
+# Reading a failed build
+# --------------------------------------------------------------------------
+@dataclass(frozen=True)
+class RootCause:
+    """The innermost exception of a failed Gradle build, and where it was thrown."""
+
+    #: "java.lang.NumberFormatException: For input string: \"3-mojang\""
+    exception: str
+    #: first frame outside the JDK and the language runtimes, without "at " and
+    #: without the module prefix: "net.fabricmc.loom.Foo.bar(Foo.java:72)".
+    #: None when the cause prints no frame of its own ("... 12 more" only).
+    frame: str | None
+
+
+#: Frames that say nothing about WHOSE code failed: an Integer.parseInt on top of
+#: the stack is the JDK doing what it was asked, the culprit is the caller.
+_RUNTIME_FRAMES = ("java.", "javax.", "jdk.", "sun.", "com.sun.", "kotlin.", "groovy.", "org.codehaus.groovy.")
+_FRAME = re.compile(r"^\s+at\s+(\S.*)$")
+
+
+def root_cause(log: str) -> RootCause | None:
+    """The root cause of the build failure in a `--stacktrace` Gradle log.
+
+    Gradle prints the failure's exception chain after "* Exception is:"; its last
+    "Caused by:" is the innermost exception, the one that actually went wrong.
+    Only the LAST "* Exception is:" section is read, so a stack trace logged
+    earlier by a test or a plugin warning is never mistaken for the failure.
+    Without that section (no --stacktrace, or a log cut short), the last
+    "Caused by:" of the whole log is the best available answer.
+    """
+    lines = log.splitlines()
+    start = max(
+        (index for index, line in enumerate(lines) if line.strip() == "* Exception is:"),
+        default=None,
+    )
+    scope = range(start + 1 if start is not None else 0, len(lines))
+
+    header = None
+    for index in scope:
+        if lines[index].startswith("Caused by: "):
+            header = index
+    if header is None:
+        if start is None or start + 1 >= len(lines):
+            return None
+        header = start + 1
+
+    exception = lines[header].removeprefix("Caused by: ").strip()
+    frame = None
+    for line in lines[header + 1 :]:
+        match = _FRAME.match(line)
+        if not match:
+            break
+        text = match.group(1)
+        name = text.split("(", 1)[0]
+        if "/" in name:
+            # "java.base/java.lang.Integer.parseInt": the module says nothing
+            text = text[name.rindex("/") + 1 :]
+        if not text.startswith(_RUNTIME_FRAMES):
+            frame = text
+            break
+    return RootCause(exception, frame)
 
 
 # --------------------------------------------------------------------------

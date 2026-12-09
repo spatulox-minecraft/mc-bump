@@ -158,8 +158,45 @@ Testing only the version that failed would ship that regression.
 The API moves before the loader, because the API is a normal library your mod
 calls into while the loader is the thing that runs every mod on the server.
 
+### When the build plugin itself breaks
+
+Sometimes a new Minecraft version breaks the build plugin before your code is
+even compiled. Minecraft 26.4 did it to fabric-loom 1.18.x, which could not parse
+the new LWJGL version:
+
+```
+Caused by: java.lang.NumberFormatException: For input string: "3-mojang"
+	at net.fabricmc.loom.configuration.providers.minecraft.library.LibraryContext...
+```
+
+No API or loader can fix that, so the ladder gets one more rung, **before** the
+others and **only** for that case:
+
+```
+matrix with the frozen dependencies
+  KO inside fabric-loom -> newest fabric-loom + its Gradle wrapper -> whole matrix again
+          KO inside fabric-loom again -> stop: Minecraft is ahead of Loom for now
+          KO elsewhere                -> the usual ladder: API, then loader
+```
+
+A build counts as failing inside fabric-loom when the innermost exception of the
+`--stacktrace` output was thrown by Loom's own code (its first frame outside the
+JDK is in `net.fabricmc.loom.`). A compile error, a dependency that is not
+published yet or a broken `build.gradle` never qualifies, and goes down the usual
+ladder.
+
+The rung takes the newest stable fabric-loom of **any** line, not just the
+newest patch of yours: the 26.4 fix only exists in 1.19.x. It still never takes
+a release that cannot run on your `java_version`. The Gradle wrapper follows
+what that release declares, and never goes down.
+
+When the build plugin rung stops the ladder, the API and the loader are left
+frozen: bumping them could not have helped, and would only have cost a whole
+matrix each.
+
 What the ladder did ends up in the pull request body and in the failure issue,
-one line per dependency, so you can see whether the update needed help.
+one line per dependency (`loom_version` and `gradle-wrapper` included), so you
+can see whether the update needed help.
 
 ### The floors
 
@@ -168,7 +205,8 @@ metadata, for example `depends.fabric-api: ">=0.157.0"`, because that version is
 now genuinely required.
 
 Only what moved. An API left at `*` keeps its `*`. And only after a green matrix,
-since a bump is a hypothesis until the matrix proves it.
+since a bump is a hypothesis until the matrix proves it. The build plugin never
+gets one: it is not in the jar, a player never runs it.
 
 ## The toolchain
 

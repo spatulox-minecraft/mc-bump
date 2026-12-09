@@ -21,6 +21,7 @@ from lib.toolchain import (
     load_table,
     loom_from_example,
     minecraft_from_example,
+    newest_release,
     plan_toolchain,
     required_for,
     satisfies,
@@ -189,6 +190,26 @@ class PlanTest(unittest.TestCase):
         self.assertIn("Java >= 25", str(caught.exception))
 
 
+class NewestReleaseTest(unittest.TestCase):
+    """The escalation's pick: the newest release of ANY line the Java can run."""
+
+    def test_it_crosses_lines(self):
+        """fabric-loom 1.18.x never got the 26.4 fix of 1.19: the line is no limit."""
+        self.assertEqual(newest_release(STABLE, REQUIREMENTS.get, 25, "fabric-loom"), "1.18.1")
+
+    def test_the_java_still_bounds_it(self):
+        self.assertEqual(newest_release(STABLE, REQUIREMENTS.get, 21, "fabric-loom"), "1.17.21")
+
+    def test_nothing_the_java_can_run_is_an_error(self):
+        with self.assertRaises(Failure) as caught:
+            newest_release(["1.18.1"], REQUIREMENTS.get, 17, "fabric-loom")
+        self.assertIn("every stable fabric-loom release requires a newer Java", str(caught.exception))
+
+    def test_no_release_at_all_is_an_error(self):
+        with self.assertRaises(Failure):
+            newest_release([], REQUIREMENTS.get, 25, "fabric-loom")
+
+
 def loom_module(gradle, java):
     return json.dumps({
         "variants": [
@@ -244,6 +265,24 @@ class FabricLoomTest(unittest.TestCase):
         self.loader._toolchain("26.2", BuildEnv(buildtool="1.15.4", gradle="9.3.0", java=25), None)
         modules = [url for url in self.fetched if url.endswith(".module")]
         self.assertEqual(modules, [LOOM_MODULE.format(v="1.17.21")])
+
+    def test_the_escalation_takes_the_newest_loom_and_its_wrapper(self):
+        resolved = self.loader.newest_buildtool(
+            "26.2", BuildEnv(buildtool="1.17.18", gradle="9.5.1", java=25)
+        )
+        self.assertEqual((resolved.buildtool, resolved.gradle), ("1.18.1", "9.7.0"))
+        self.assertIn("fabric-loom error", resolved.extra["buildtool_note"])
+
+    def test_the_escalation_never_takes_a_loom_the_java_cannot_run(self):
+        resolved = self.loader.newest_buildtool(
+            "26.2", BuildEnv(buildtool="1.17.18", gradle="9.5.1", java=21)
+        )
+        self.assertEqual((resolved.buildtool, resolved.gradle), ("1.17.21", "9.5.1"))
+
+    def test_the_escalation_has_nothing_newer_to_offer(self):
+        env = BuildEnv(buildtool="1.18.1", gradle="9.7.0", java=25)
+        resolved = self.loader.newest_buildtool("26.2", env)
+        self.assertEqual((resolved.buildtool, resolved.gradle), ("1.18.1", "9.7.0"))
 
 
 class ExampleModParsingTest(unittest.TestCase):

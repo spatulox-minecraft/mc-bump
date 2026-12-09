@@ -54,6 +54,8 @@ differently needs no change anywhere else.
 | `resolve(minecraft_version, pin_buildtool=None, env=BuildEnv()) -> Resolved` | The loader and its API for that Minecraft version, and the build plugin and Gradle wrapper from `lib/toolchain.plan_toolchain`, given what the mod builds with today (`env`). Return an empty `Resolved` when the version is not supported yet. |
 | `resolve_one(role, minecraft_version) -> str \| None` | One role, for an escalation rung. |
 | `escalation_rungs() -> list[Rung]` | The ladder, in order. |
+| `buildtool_failure(build_log) -> str \| None` | Optional. Whether a failed build is the build plugin's own fault, and the line to quote. `gradle.root_cause()` does the log reading. Default: never. |
+| `newest_buildtool(minecraft_version, env) -> Resolved \| None` | Optional. The newest build plugin `env.java` can run, of any line, and the Gradle wrapper it needs, for the build plugin rung. Same `buildtool` as `env` when there is nothing newer. Default `None`: no such rung. |
 
 `Resolved` carries `loader`, `api`, `buildtool`, `gradle` and a free-form `extra`, and
 `usable` says whether it is complete enough to write.

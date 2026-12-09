@@ -31,6 +31,7 @@ Examples
     # escalation steps, driven by test-with-escalation.py
     python3 mc-bump.py --bump-api
     python3 mc-bump.py --bump-loader
+    python3 mc-bump.py --bump-buildtool   # only after a build that failed inside Loom
 
 Exit codes
 ----------
@@ -166,6 +167,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="escalation step: same as --bump-api, for the loader version.",
     )
+    parser.add_argument(
+        "--bump-buildtool",
+        "--bump-loom",
+        dest="bump_buildtool",
+        action="store_true",
+        help="escalation step, for a build that failed inside the build plugin: "
+        "move it to its newest release the java_version can run, of any line, and "
+        "the Gradle wrapper to what that release needs. Exit code 3 when there is "
+        "nothing newer.",
+    )
     return parser
 
 
@@ -179,11 +190,12 @@ def main() -> int:
         args.run_tests,
         args.bump_api,
         args.bump_loader,
+        args.bump_buildtool,
     ]
     if sum(bool(mode) for mode in modes) > 1:
         parser.error(
-            "--mark-supported, --revert-compat, --run-tests, --bump-api and "
-            "--bump-loader are mutually exclusive"
+            "--mark-supported, --revert-compat, --run-tests, --bump-api, "
+            "--bump-loader and --bump-buildtool are mutually exclusive"
         )
     if args.run_tests and (args.dry_run or args.json):
         parser.error("--run-tests cannot be combined with --dry-run or --json")
@@ -221,9 +233,12 @@ def main() -> int:
         emit_github_output(result)
         return 0
 
-    if args.bump_api or args.bump_loader:
-        role = "api" if args.bump_api else "loader"
-        result = update_module.bump_dependency(project, role, args.dry_run, log)
+    if args.bump_api or args.bump_loader or args.bump_buildtool:
+        if args.bump_buildtool:
+            result = update_module.bump_buildtool(project, args.dry_run, log)
+        else:
+            role = "api" if args.bump_api else "loader"
+            result = update_module.bump_dependency(project, role, args.dry_run, log)
         if args.dry_run:
             log("\n--dry-run: no file modified.")
         if args.json:

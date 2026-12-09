@@ -124,3 +124,66 @@ class ModRepoTestCase(unittest.TestCase):
         return json.loads(self.project.paths.metadata.read_text(encoding="utf-8"))[
             "depends"
         ][key]
+
+
+# --------------------------------------------------------------------------
+# Build logs
+# --------------------------------------------------------------------------
+#: Shaped on ExtendedTimePotion#9: Minecraft 26.4 with fabric-loom 1.18.2, which
+#: cannot parse the "3.4.3-mojang" LWJGL version. Frames trimmed.
+LOOM_FAILURE_LOG = """\
+> Configure project :
+Fabric Loom: 1.18.2
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+A problem occurred configuring root project 'extended-time-potion'.
+> Failed to setup Minecraft, java.lang.NumberFormatException: For input string: "3-mojang"
+
+* Try:
+> Run with --info or --debug option to get more log output.
+
+* Exception is:
+org.gradle.api.ProjectConfigurationException: A problem occurred configuring root project 'extended-time-potion'.
+\tat org.gradle.configuration.project.LifecycleProjectEvaluator.wrapException(LifecycleProjectEvaluator.java:84)
+\tat jdk.proxy1/jdk.proxy1.$Proxy61.afterEvaluate(Unknown Source)
+Caused by: java.lang.RuntimeException: Failed to setup Minecraft, java.lang.NumberFormatException: For input string: "3-mojang"
+\tat net.fabricmc.loom.util.ExceptionUtil.createDescriptiveWrapper(ExceptionUtil.java:59)
+\tat net.fabricmc.loom.configuration.CompileConfiguration.lambda$run$1(CompileConfiguration.java:155)
+\t... 164 more
+Caused by: java.lang.NumberFormatException: For input string: "3-mojang"
+\tat java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+\tat java.base/java.lang.Integer.parseInt(Integer.java:662)
+\tat net.fabricmc.loom.configuration.providers.minecraft.library.LibraryContext.lambda$supportsJava19OrLater$1(LibraryContext.java:72)
+\tat net.fabricmc.loom.configuration.providers.minecraft.library.LibraryContext.supportsJava19OrLater(LibraryContext.java:61)
+\t... 193 more
+
+
+BUILD FAILED in 775ms
+"""
+
+#: The mod's own code does not compile: never the build plugin's fault.
+COMPILE_FAILURE_LOG = """\
+> Task :compileJava FAILED
+/mod/src/main/java/com/spatulox/ExtendedTimePotion.java:12: error: cannot find symbol
+        Potions.register(null);
+               ^
+1 error
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileJava'.
+> Compilation failed; see the compiler output below.
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':compileJava'.
+\tat org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:130)
+Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
+\tat org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:69)
+\t... 30 more
+
+
+BUILD FAILED in 4s
+"""

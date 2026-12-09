@@ -203,6 +203,21 @@ week.
 Also normal: that rung of the ladder cannot change anything, because the
 dependency is already on the newest release for the current Minecraft version.
 
+### `the build plugin fails on its own code and loom_version is already the newest release`
+
+The new Minecraft version broke fabric-loom itself, and no fabric-loom release
+your `java_version` can run fixes it yet. The ladder stopped there on purpose,
+leaving the loader and its API frozen: they cannot fix a Loom that cannot set
+Minecraft up. Wait for a fabric-loom release, then run the auto-update again
+(`force: true` if the branch is already on that Minecraft version). See
+[when the build plugin itself breaks](Versions-and-compatibility#when-the-build-plugin-itself-breaks).
+
+### `the build plugin still fails on its own code with loom_version=...`
+
+Same situation, one step later: the newest fabric-loom was tried, and the
+whole matrix replayed with it, and Loom still throws. The draft pull request
+keeps that newest Loom and its Gradle wrapper as the starting point.
+
 ### `mod_version = '1.1.0' does not match version.format = '{mc}-{mod}'`
 
 Fix one of the two. mc-bump refuses to rewrite a version number it cannot read.
