@@ -484,6 +484,9 @@ jobs:
           token: ${{ github.token }}
           download: "false"
           matrix-status: test-matrix-status.txt
+          # One issue per release: 26.4-snapshot-*, -pre-* and -rc-* all land
+          # in "Minecraft 26.4", reopened if it was closed.
+          minecraft-version: ${{ steps.update.outputs.minecraft_version }}
           intro: >-
             The automatic update to Minecraft
             `${{ steps.update.outputs.minecraft_version }}` left the mod broken.

@@ -101,7 +101,12 @@ Log blocks use a **four-backtick** fence, since a Minecraft log can contain a
 triple-backtick line and would otherwise spill out of the block.
 
 `failure_issue_title()` is deterministic, so a re-run comments instead of opening
-a duplicate.
+a duplicate. Given a Minecraft version (the auto-update), it names the release
+that version leads to (`target_release_of()`: `26.4-rc-2` → `26.4`) instead of
+the workflow, so every test release of one version shares one issue, which
+`report-issue` reopens if it was closed. The workflow name is left out of that
+title on purpose: it is the lookup key, and renaming the caller must not orphan
+it.
 
 ## The ordering problem in `update.py`
 

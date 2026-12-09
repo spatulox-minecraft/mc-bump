@@ -322,7 +322,9 @@ repository where pull requests come from forks and the author never looks at the
 Actions tab.
 
 The failure issue title is **deterministic**, so a re-run comments on the
-existing issue instead of opening a duplicate.
+existing issue instead of opening a duplicate. The auto-update titles it by
+Minecraft release instead (`[auto] Minecraft 26.4 — …`) and reopens it if it was
+closed; see [Pipelines](Pipelines#what-the-pull-request-looks-like).
 
 ---
 

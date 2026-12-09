@@ -148,6 +148,33 @@ class IssueBodyTest(unittest.TestCase):
             report.failure_issue_title("Release", "master"),
         )
 
+    def test_every_test_release_of_a_version_shares_one_title(self):
+        title = report.failure_issue_title("Auto-update", "master", "26.4-rc-1")
+        self.assertEqual(title, "[auto] Minecraft 26.4 — tests failing on master")
+        for version in ("26.4-snapshot-2", "26.4-pre-1", "26.4"):
+            self.assertEqual(
+                report.failure_issue_title("Auto-update", "master", version), title, version
+            )
+
+    def test_a_hotfix_gets_its_own_title(self):
+        self.assertNotEqual(
+            report.failure_issue_title("Auto-update", "master", "26.4"),
+            report.failure_issue_title("Auto-update", "master", "26.4.1"),
+        )
+
+    def test_the_version_title_ignores_the_workflow_name(self):
+        """The title is the lookup key: renaming the caller must not orphan it."""
+        self.assertEqual(
+            report.failure_issue_title("Auto-update", "master", "26.4"),
+            report.failure_issue_title("New Minecraft version", "master", "26.4"),
+        )
+
+    def test_no_version_keeps_the_workflow_title(self):
+        self.assertEqual(
+            report.failure_issue_title("CI", "master", ""),
+            "[auto] CI — tests failing on master",
+        )
+
 
 class TestReportTest(unittest.TestCase):
     """The table + collapsible logs pasted into BOTH the pull request and the issue."""

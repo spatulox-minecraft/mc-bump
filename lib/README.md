@@ -49,6 +49,10 @@ repo is built on: **one jar covers one series** (`26.1.2` → series `26.1`).
   only network calls here, manifest cached per run.
 - `series_of()`, `parse_version()` — numeric ordering, so `26.1.10` sorts after
   `26.1.9`; returns `None` for snapshots.
+- `target_release_of()` — the release a test release leads to (`26.4-rc-2` →
+  `26.4`, `1.21.11-pre1` → `1.21.11`). A hotfix stays its own (`26.4.1`), an
+  old snapshot id (`25w45a`) is returned as is. Keys the auto-update's failure
+  issue.
 - `versions_to_test()` — every version the jar will *claim*, which is the list
   the matrix must boot, not just the target.
 - `compat_bounds()` — `(low, high)` for the range. Only the *rendering* of those
@@ -197,4 +201,5 @@ pasted into **both** the issue and the pull request from the same data.
 `blocks_from_matrix_status()` folds the sequential matrix (which runs in one job
 and produces no per-version artifact) into that same table.
 `failure_issue_title()` is deterministic, so a re-run comments instead of
-opening a duplicate. Runnable: `python3 -m lib.report --failure-issue`.
+opening a duplicate. With `--minecraft` it reads `[auto] Minecraft 26.4 — …`:
+one issue per release, shared by its snapshots, pre-releases and candidates. Runnable: `python3 -m lib.report --failure-issue`.

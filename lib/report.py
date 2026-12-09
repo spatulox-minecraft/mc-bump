@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .common import Failure
-from .versions import channel_of
+from .versions import channel_of, target_release_of
 
 #: Most severe first. A build failure explains a server failure, which explains a
 #: gametest failure, so the reader should meet them in that order.
@@ -215,12 +215,20 @@ def blocks_from_matrix_status(
     return sorted(blocks, key=lambda block: (block.rank, block.title))
 
 
-def failure_issue_title(workflow: str, ref: str) -> str:
+def failure_issue_title(workflow: str, ref: str, minecraft: str = "") -> str:
     """Deterministic, so a re-run comments instead of opening a duplicate.
 
     Filtered by exact title rather than by `gh issue list --search`: the brackets
     are tokenised oddly by the GitHub search syntax and the match becomes fuzzy.
+
+    With a Minecraft version (the auto-update), the title names the release that
+    version leads to and leaves the workflow out: every snapshot, pre-release and
+    candidate of 26.4 then lands in ONE issue, which is reopened when it was
+    closed. The workflow name is left out because the title is the lookup key:
+    renaming the caller workflow must not orphan the issue of a version.
     """
+    if minecraft:
+        return f"[auto] Minecraft {target_release_of(minecraft)} — tests failing on {ref}"
     return f"[auto] {workflow} — tests failing on {ref}"
 
 
@@ -433,6 +441,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--workflow", default=os.environ.get("GITHUB_WORKFLOW", "CI"))
     parser.add_argument("--ref", default=os.environ.get("GITHUB_REF_NAME", "?"))
+    parser.add_argument(
+        "--minecraft",
+        default="",
+        help="Minecraft version the failure is about. Puts its release in the "
+        "title instead of the workflow name, so every test release of one "
+        "version shares an issue.",
+    )
     parser.add_argument("--run-url", default="")
     parser.add_argument("--branch", default="")
     parser.add_argument("--log-tail", type=int, default=100)
@@ -462,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
         except TypeError as exc:
             raise Failure(f"{args.pr_body} does not describe a pull request: {exc}") from exc
     elif args.failure_title:
-        rendered = failure_issue_title(args.workflow, args.ref)
+        rendered = failure_issue_title(args.workflow, args.ref, args.minecraft)
     elif args.failure_issue:
         rendered = failure_issue_body(
             all_blocks(),

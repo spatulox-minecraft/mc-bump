@@ -29,6 +29,7 @@ from lib.versions import (
     parse_version,
     render_mod_version,
     series_of,
+    target_release_of,
     update_mod_version,
     versions_to_test,
 )
@@ -48,6 +49,30 @@ class SeriesTest(unittest.TestCase):
     def test_parse_version_rejects_anything_not_purely_numeric(self):
         for version in ("24w14a", "26.2-rc1", "1.21-pre1", ""):
             self.assertIsNone(parse_version(version), version)
+
+
+class TargetReleaseTest(unittest.TestCase):
+    """The key every test release of one version shares its failure issue under."""
+
+    def test_test_releases_of_both_eras_lead_to_their_release(self):
+        cases = {
+            "26.4-snapshot-3": "26.4",
+            "26.4-pre-1": "26.4",
+            "26.4-rc-2": "26.4",
+            "26.4": "26.4",
+            "1.21.11-pre1": "1.21.11",
+            "1.21.11-rc1": "1.21.11",
+        }
+        for version, release in cases.items():
+            self.assertEqual(target_release_of(version), release, version)
+
+    def test_a_hotfix_is_a_release_of_its_own(self):
+        self.assertEqual(target_release_of("26.4.1"), "26.4.1")
+        self.assertEqual(target_release_of("26.4.1-rc-1"), "26.4.1")
+
+    def test_an_old_snapshot_id_is_kept_rather_than_guessed(self):
+        """25w45a does not say which release it leads to."""
+        self.assertEqual(target_release_of("25w45a"), "25w45a")
 
 
 class ChannelTest(unittest.TestCase):
