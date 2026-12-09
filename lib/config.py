@@ -197,6 +197,14 @@ SCHEMA: dict = {
             "enabled": Field(bool, default=False),
             "blocking": Field(bool, default=False),
         },
+        # Regenerate the committed data and compare. Opt-in: only a mod that
+        # commits its datagen output has anything to compare.
+        "datagen": {
+            "enabled": Field(bool, default=False),
+            # In the CI of a pull request. The auto-update always reports it
+            # as non blocking: the committed data still works there.
+            "blocking": Field(bool, default=True),
+        },
     },
     "version": {
         "format": Field(str, default="{mc}-{mod}"),
@@ -211,6 +219,11 @@ SCHEMA: dict = {
         "matrix": {
             "enabled": Field(bool, default=True),
             "parallel": Field(bool, default=True),
+        },
+        "datagen": {
+            # Empty means the loader's own task (runDatagen on Fabric).
+            "task": Field(str, default=""),
+            "output": Field(str, default="src/main/generated"),
         },
         "server": {
             "boot-timeout": Field(int, default=900),
@@ -412,11 +425,17 @@ def load(root: Path | None = None) -> Project:
 # --------------------------------------------------------------------------
 # Export
 # --------------------------------------------------------------------------
+def datagen_task(project: Project) -> str:
+    """tests.datagen.task, or the loader's own when the mod leaves it empty."""
+    return project.raw["tests"]["datagen"]["task"] or project.loader.datagen_task()
+
+
 def export_json(project: Project) -> str:
     document = dict(project.raw)
     document["root"] = str(project.root)
     document["server_task"] = project.loader.server_task()
     document["client_gametest_task"] = project.loader.client_gametest_task()
+    document["datagen_task"] = datagen_task(project)
     document["mod_loaded_pattern"] = project.loader.mod_loaded_pattern(project.mod_id)
     document["store_loader"] = project.loader.store_loader_name()
     return json.dumps(document, indent=2, sort_keys=True)
@@ -448,6 +467,10 @@ def export_github_output(project: Project) -> str:
         "on_pull_request": raw["notify"]["on-pull-request"],
         "log_tail": raw["notify"]["log-tail"],
         "client_gametest_task": project.loader.client_gametest_task(),
+        "datagen": raw["workflows"]["datagen"]["enabled"],
+        "datagen_blocking": raw["workflows"]["datagen"]["blocking"],
+        "datagen_task": datagen_task(project),
+        "datagen_output": raw["tests"]["datagen"]["output"],
     }
     return github_output(pairs)
 

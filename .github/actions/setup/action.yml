@@ -32,6 +32,18 @@ outputs:
   client_gametest_task:
     description: Gradle task running the client gametest
     value: ${{ steps.config.outputs.client_gametest_task }}
+  datagen:
+    description: Is the generated data check enabled
+    value: ${{ steps.config.outputs.datagen }}
+  datagen_blocking:
+    description: Does stale generated data fail the CI run
+    value: ${{ steps.config.outputs.datagen_blocking }}
+  datagen_task:
+    description: Gradle task regenerating the committed data
+    value: ${{ steps.config.outputs.datagen_task }}
+  datagen_output:
+    description: Directory the generated data is committed in
+    value: ${{ steps.config.outputs.datagen_output }}
   unit_source:
     description: Directory holding the unit tests
     value: ${{ steps.config.outputs.unit_source }}

@@ -14,6 +14,7 @@ common.py                        errors + HTTP
   ├── versions.py                series arithmetic, mod_version template
   ├── gradle.py                  gradle.properties + JSON metadata I/O
   ├── patterns.py                globs, comment stripping
+  ├── datagen.py                 regenerate, ask git what moved
   ├── report.py                  markdown bodies
   └── loaders/                   the Fabric-specific seam
         └── config.py            .github/mc-bump.yml -> Project
@@ -145,6 +146,17 @@ nothing could ever be validated. So it is raised optimistically, and then:
 `bump_dependency()` is one rung: resolve the newest release for the Minecraft
 version *currently in gradle.properties*, write it, leave the metadata alone.
 `"already-latest"` is not a failure, it means the rung cannot change anything.
+
+### `datagen.py` — is the committed data still what the datagen makes
+
+A mod that commits its datagen output ships what is in git, and nothing
+regenerates it. `check()` runs the task, then `git status --porcelain -z
+--untracked-files=all` on the output: untracked files are what the datagen
+added, which `git diff` would never show. `parse_status()` and `render()` are
+pure; `render()` writes the counts and paths last so they land in the report's
+tail, and says so when every committed file went away (the output moved as a
+whole, not its content). `restore` puts the output back for the auto-update,
+whose `git add -u` would otherwise commit the deletions.
 
 ### `server_test.py` — boot a server, then prove the mod worked
 Split in two on purpose:

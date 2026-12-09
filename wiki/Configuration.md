@@ -27,6 +27,9 @@ workflows:
   gametest:
     enabled: false
     blocking: false
+  datagen:
+    enabled: false                 # only for a mod that commits its datagen output
+    blocking: true
 
 version:
   format: "{mc}-{mod}"             # or "{mod}+mc{mc}", "{mod}-{mc}", "{mod}"
@@ -41,6 +44,10 @@ tests:
   matrix:
     enabled: true
     parallel: true                 # one GitHub job per version
+
+  datagen:
+    task: ""                       # empty: the loader's (runDatagen on Fabric)
+    output: src/main/generated
 
   server:
     boot-timeout: 900
@@ -168,6 +175,8 @@ summary, and stops. The workflow file can stay in place.
 | `unit-tests` | `true` | The JUnit job inside CI. |
 | `gametest.enabled` | `false` | A real Minecraft client on a virtual display (OpenGL and Vulkan in software). Slow, flaky. |
 | `gametest.blocking` | `false` | Does a failing gametest fail the run. |
+| `datagen.enabled` | `false` | Regenerate the committed datagen output and compare it. See [`tests.datagen`](#testsdatagen). |
+| `datagen.blocking` | `true` | Does stale generated data fail the CI run. Never blocking in the auto-update. |
 
 A non-blocking gametest still **reports**: it lands in the pull request table and
 in the job summary. That is the point, since an unrun test rots silently. It just
@@ -229,6 +238,26 @@ dependency bump apart from a code bug.
 
 The `auto-update` matrix stays **sequential regardless**, because the escalation
 ladder replays the whole matrix after each bump.
+
+## `tests.datagen`
+
+For a mod that **commits** what `runDatagen` produces. The jar ships those
+files, and nothing regenerates them: a datagen forgotten after a change, or one
+that changed under the mod, builds, boots and passes every other test.
+
+With `workflows.datagen.enabled`, the CI runs the task and fails when the
+output directory no longer matches what is committed: files added, removed or
+modified, listed in the report. In the auto-update pull request the same check
+is a **non blocking** row: the committed data keeps working on the new version,
+and whether a regeneration is right is for a human to decide.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `task` | `""` | Gradle task. Empty means the loader's: `runDatagen` on Fabric. |
+| `output` | `src/main/generated` | Directory compared, relative to the mod. |
+
+The comparison is `git status`, so `.gitignore` applies: ignore the datagen's
+own bookkeeping (`src/main/generated/.cache/` on Fabric), or every run differs.
 
 ## `tests.server`
 

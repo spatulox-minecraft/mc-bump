@@ -31,7 +31,8 @@ from .versions import channel_of, target_release_of
 
 #: Most severe first. A build failure explains a server failure, which explains a
 #: gametest failure, so the reader should meet them in that order.
-SEVERITY = {"build": 0, "server": 1, "unit": 2, "gametest": 3}
+#: Stale generated data explains neither, and is explained by a broken build.
+SEVERITY = {"build": 0, "server": 1, "unit": 2, "datagen": 3, "gametest": 4}
 
 ICON_OK = ":white_check_mark:"
 ICON_KO = ":x:"

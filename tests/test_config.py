@@ -135,6 +135,24 @@ class ValidationTest(unittest.TestCase):
             "regex",
         )
 
+    def test_the_datagen_check_is_opt_in(self):
+        raw = self._load(CONFIG).raw
+        self.assertFalse(raw["workflows"]["datagen"]["enabled"])
+        self.assertTrue(raw["workflows"]["datagen"]["blocking"])
+        self.assertEqual(raw["tests"]["datagen"]["output"], "src/main/generated")
+
+    def test_the_datagen_task_defaults_to_the_loaders(self):
+        project = self._load(CONFIG)
+        self.assertEqual(config_module.datagen_task(project), "runDatagen")
+        project = self._load(CONFIG.replace("tests:\n", "tests:\n  datagen:\n    task: runData\n"))
+        self.assertEqual(config_module.datagen_task(project), "runData")
+
+    def test_a_string_where_the_datagen_switch_belongs(self):
+        self._rejects(
+            CONFIG + "\nworkflows:\n  datagen:\n    enabled: 'yes'\n",
+            "workflows.datagen.enabled",
+        )
+
     def test_report_defaults_to_nothing(self):
         self.assertEqual(self._load(CONFIG).raw["tests"]["server"]["report"], [])
 

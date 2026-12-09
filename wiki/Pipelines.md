@@ -22,12 +22,13 @@ cost a toolchain.
 
 `spatulox-minecraft/mc-bump/.github/workflows/ci.yml@v2`
 
-Three independent kinds of test, three jobs, so a red one names itself.
+Independent kinds of test, one job each, so a red one names itself.
 
 ```
 config ──┬── unit-tests      pure JVM logic, seconds
          ├── matrix          build and boot a server, ONE JOB PER CLAIMED VERSION
          ├── gametest        a real client on a virtual display, usually non blocking
+         ├── datagen         regenerate the committed data and compare, if enabled
          └── report-failure / verdict
 ```
 
@@ -83,6 +84,17 @@ render backend, SDL3 clients of 26.3+ included. Off by default
 Non-blocking means the job ends green and does **not** open a failure issue. It
 still reports into the same table, because an unrun test rots silently.
 
+### `datagen`
+
+Off by default (`workflows.datagen.enabled`). Runs the datagen task on the
+version in `gradle.properties`, then asks git what changed under
+`tests.datagen.output`: added, removed and modified files, listed at the end of
+the log so they land in the report. Blocking unless
+`workflows.datagen.blocking` is false.
+
+`git status`, not `git diff`: a file the datagen creates is untracked, and
+`git diff` never sees it, which is exactly the "forgot to run it" case.
+
 ### `report-failure`
 
 Collects every failure report of the run and opens **one** issue with a table
@@ -98,7 +110,8 @@ The Actions tab must not say the opposite of the truth. `verdict` fails when a
 required job did not pass, and treats `skipped` as legitimate, since that means
 you disabled that pipeline.
 
-A non-blocking gametest failure appears here as a warning, not a failure.
+A non-blocking gametest or datagen failure appears here as a warning, not a
+failure.
 
 ### Permissions
 
@@ -147,6 +160,8 @@ whole matrix after each dependency bump.
 3. unit tests    seconds, and a broken unit test explains a broken matrix
 4. matrix        every claimed version, WITH the escalation ladder
 5. gametest      if enabled, non blocking
+5b. datagen      if enabled, non blocking, on the final dependencies; the output
+                 is put back as committed afterwards
 6a. green -> extend supported_minecraft_versions, recompute the range and the
              jar name from that same list
 6b. red   -> restore the claims, KEEP the version bumps

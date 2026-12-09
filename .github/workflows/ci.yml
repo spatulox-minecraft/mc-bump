@@ -49,6 +49,8 @@ jobs:
       gametest: ${{ steps.setup.outputs.gametest }}
       gametest_blocking: ${{ steps.setup.outputs.gametest_blocking }}
       client_gametest_task: ${{ steps.setup.outputs.client_gametest_task }}
+      datagen: ${{ steps.setup.outputs.datagen }}
+      datagen_blocking: ${{ steps.setup.outputs.datagen_blocking }}
       versions: ${{ steps.setup.outputs.versions }}
       java: ${{ steps.setup.outputs.java }}
       mod_id: ${{ steps.setup.outputs.mod_id }}
@@ -322,15 +324,68 @@ jobs:
         if: steps.gametest.outcome != 'success' && needs.config.outputs.gametest_blocking == 'true'
         run: exit 1
 
+  # The jar ships the generated data that is COMMITTED, and nothing else ever
+  # regenerates it. This does, on the version in gradle.properties, and fails
+  # when the result differs: a runDatagen forgotten after a change, or a
+  # datagen that changed under the mod (a loader API update moving every file
+  # to another namespace) — both build, boot and pass everything above.
+  datagen:
+    name: Generated data
+    needs: config
+    if: needs.config.outputs.ci == 'true' && needs.config.outputs.datagen == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      failed: ${{ steps.datagen.outcome != 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: spatulox-minecraft/mc-bump
+          ref: ${{ inputs.mc-bump-ref }}
+          path: .mc-bump
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ needs.config.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet --disable-pip-version-check pyyaml
+
+      - name: Regenerate and compare
+        id: datagen
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          python3 .mc-bump/scripts/check-datagen.py 2>&1 | tee datagen.log
+
+      - if: always()
+        uses: ./.mc-bump/.github/actions/report
+        with:
+          name: datagen
+          title: Generated data
+          kind: datagen
+          outcome: ${{ steps.datagen.outcome }}
+          note: ${{ needs.config.outputs.datagen_blocking == 'true' && ' ' || 'non blocking' }}
+          log: datagen.log
+          retention-days: ${{ needs.config.outputs.retention_days }}
+
+      - name: Fail when stale data is blocking
+        if: steps.datagen.outcome != 'success' && needs.config.outputs.datagen_blocking == 'true'
+        run: exit 1
+
   report-failure:
     name: Report the failures
-    needs: [config, unit-tests, matrix, gametest]
+    needs: [config, unit-tests, matrix, gametest, datagen]
     # `contains(needs.*.result, 'failure')` covers the blocking jobs; the gametest
     # output covers the non blocking one, which ends green by design.
     if: >-
       always()
       && needs.config.result == 'success'
-      && (contains(needs.*.result, 'failure') || needs.gametest.outputs.failed == 'true')
+      && (contains(needs.*.result, 'failure') || needs.gametest.outputs.failed == 'true' || needs.datagen.outputs.failed == 'true')
       && (github.event_name != 'pull_request' || needs.config.outputs.on_pull_request == 'true')
     runs-on: ubuntu-latest
     permissions:
@@ -357,7 +412,7 @@ jobs:
   # failure arrives here through needs.gametest.result.
   verdict:
     name: Verdict
-    needs: [config, unit-tests, matrix, gametest]
+    needs: [config, unit-tests, matrix, gametest, datagen]
     if: always() && needs.config.result == 'success'
     runs-on: ubuntu-latest
     steps:
@@ -367,11 +422,13 @@ jobs:
           MATRIX: ${{ needs.matrix.result }}
           GAMETEST: ${{ needs.gametest.result }}
           GAMETEST_FAILED: ${{ needs.gametest.outputs.failed }}
+          DATAGEN: ${{ needs.datagen.result }}
+          DATAGEN_FAILED: ${{ needs.datagen.outputs.failed }}
         run: |
           set -euo pipefail
           BROKEN=""
           # "skipped" is a legitimate outcome: the mod disabled that pipeline.
-          for pair in "unit tests:$UNIT" "version matrix:$MATRIX" "gametest:$GAMETEST"; do
+          for pair in "unit tests:$UNIT" "version matrix:$MATRIX" "gametest:$GAMETEST" "generated data:$DATAGEN"; do
             NAME="${pair%%:*}"
             RESULT="${pair##*:}"
             case "$RESULT" in
@@ -382,6 +439,9 @@ jobs:
 
           if [ "$GAMETEST_FAILED" = "true" ] && [ "$GAMETEST" = "success" ]; then
             echo "::warning::the client gametest failed but is declared non blocking"
+          fi
+          if [ "$DATAGEN_FAILED" = "true" ] && [ "$DATAGEN" = "success" ]; then
+            echo "::warning::the generated data is stale but the check is declared non blocking"
           fi
 
           if [ -n "$BROKEN" ]; then

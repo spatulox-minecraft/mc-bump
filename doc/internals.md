@@ -15,6 +15,7 @@ common.py                        errors + HTTP
   |-- versions.py                series arithmetic, mod_version template
   |-- gradle.py                  gradle.properties + JSON metadata I/O
   |-- patterns.py                globs, comment stripping
+  |-- datagen.py                 regenerate, ask git what moved
   |-- report.py                  markdown bodies
   `-- loaders/                   the Fabric-specific seam
         `-- config.py            .github/mc-bump.yml -> Project
