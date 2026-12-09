@@ -23,6 +23,7 @@ tested; check() is the process handling around them.
 from __future__ import annotations
 
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Sequence
@@ -161,6 +162,9 @@ def check(
 
     argv = list(command) if command else ["./gradlew", task, "--stacktrace", "--console=plain"]
     log(f"==> Regenerating: {' '.join(argv)}")
+    # The task writes straight to our stdout: flush first, or this line lands
+    # after the whole build in the CI log.
+    sys.stdout.flush()
     try:
         try:
             ran = subprocess.run(argv, cwd=root, check=False)
