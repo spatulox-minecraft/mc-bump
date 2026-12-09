@@ -58,6 +58,12 @@ tests:
 
     fatal-extra: []
 
+    # Copied into the report, asserted by nothing. The second pattern never
+    # matches, so the self-test also sees the "(not reported: ...)" line.
+    report:
+      - pattern: "Registered * markers"
+      - pattern: "This line is never logged"
+
 release:
   stores: []
   branch-prefix: selftest/mc-

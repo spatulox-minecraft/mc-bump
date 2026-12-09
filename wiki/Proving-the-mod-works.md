@@ -11,6 +11,10 @@ Two lists in `tests.server` turn *"it booted"* into *"it worked"*.
 | [`expect`](#expect) | A phrase appears in the server log. |
 | [`expect-count`](#expect-count) | A number your mod reports equals what is actually in your source. |
 
+A third one, [`report`](#report), asserts nothing: it copies lines from the log
+into the pull request, for what a human should read rather than what proves the
+mod works.
+
 ## What is already checked, without any config
 
 Before your own expectations, every server test asserts:
@@ -176,6 +180,57 @@ Incompatible mod set
 ```
 
 `fatal-extra` adds to it, it never replaces it.
+
+---
+
+## `report`
+
+Lines from the server log, copied into the pull request. **Never** a failure:
+nothing in this list can turn a run red, hold the compatibility range back or
+start the escalation ladder.
+
+It is for what the mod knows and a human should see, green run or not. The case
+it was written for: a mod that extends vanilla potions, telling the reader of a
+Minecraft update that the new version added one it does not cover yet. The mod
+still works, so an `expect` would have been a lie that also reverted the
+compatibility range.
+
+```yaml
+tests:
+  server:
+    report:
+      - pattern: "Potion coverage: *"
+      - pattern: "Vanilla potion not extended: *"
+```
+
+| Key | |
+|---|---|
+| `pattern` **or** `regex` | required, one of the two. `<count>` means nothing here. |
+
+What lands in the update pull request and in the failure issue, under the test
+table:
+
+````markdown
+### Mod report
+
+**Build + server — Minecraft 26.4**
+
+```
+Potion coverage: 25/26 vanilla variants extended
+Vanilla potion not extended: freezing [minecraft:freezing 1] [minecraft:freezing, minecraft:long_freezing]
+```
+````
+
+A pull request made by hand gets the same lines in the summary of its CI run.
+
+- **Prefix stripped.** `[14:56:35] [Server thread/INFO] (my-mod) ` is noise on a
+  page; only the message is kept.
+- **Grouped by pattern**, in the order you list them, each group in log order.
+- **A pattern that matches nothing says so**, as `(not reported: <pattern>)`:
+  "nothing missing" and "the mod never said anything" must not look the same.
+- **50 lines per pattern**, then a count of the rest.
+- **A broken pattern does not fail the test** either: the error is written in
+  the report, where it will be read.
 
 ---
 

@@ -155,6 +155,10 @@ Split in two on purpose:
   signature? Every `expect` phrase present? Every `expect-count` number equal to
   what `count_in_source()` counts in the source? This is the part
   `tests/test_server_test.py` covers without booting anything.
+- `extract_report()` — also pure, and the only part that asserts nothing: the
+  lines `tests.server.report` asks for, prefix stripped. `write_report()` puts
+  them in `server-test-<version>.report.txt` from `run()`'s `finally`, whatever
+  the outcome, and `report.py` shows them under **Mod report**.
 - `run()` — the process handling. Flat world, watchdog off, world wiped between
   runs (a save written by a newer Minecraft refuses to load on an older one,
   which the matrix would hit immediately). `start_new_session` + `killpg`,

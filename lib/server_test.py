@@ -9,7 +9,8 @@ Split in two on purpose:
 "The server started" proves nothing about the mod: an empty registry and a
 callback that never ran both produce a perfectly healthy server. The
 tests.server.expect / expect-count lists are what turn "it booted" into "it
-worked".
+worked". tests.server.report is the odd one out: it asserts nothing, it copies
+lines the mod wants a human to read into the pull request (extract_report()).
 """
 
 from __future__ import annotations
@@ -30,6 +31,15 @@ from .versions import same_minecraft_version
 
 BOOT_DONE = re.compile(r"Done \([0-9.]+s\)")
 BOOTED_VERSION = re.compile(r"Starting minecraft server version (.+)$", re.MULTILINE)
+
+# "[14:56:35] [Server thread/INFO] (my-mod) " on Fabric, "[14:56:35] [Server
+# thread/INFO]: " in vanilla's own format. Noise once the line is in a pull
+# request, where it would push the message itself off the screen.
+LOG_PREFIX = re.compile(r"^\[[0-9:.]+\] \[[^\]]*\]:? (?:\([^)]*\) )?")
+
+#: Lines kept per report pattern: a pattern that matches every line of the log
+#: must not turn the pull request into a copy of it.
+REPORT_LINES_PER_PATTERN = 50
 
 # flat world + watchdog disabled: fast startup, no false positive on a slow CI
 # runner. The world name is wiped before each run.
@@ -65,6 +75,11 @@ class ServerTest:
 
     def resolved_stop_timeout(self) -> int:
         return self.stop_timeout or self.server["stop-timeout"]
+
+    @property
+    def report_path(self) -> Path:
+        """server-test-26.4.log -> server-test-26.4.report.txt, next to the log."""
+        return self.project.root / self.log.with_suffix(".report.txt")
 
 
 # --------------------------------------------------------------------------
@@ -186,6 +201,58 @@ def check_log(test: ServerTest, log_text: str, log=print) -> None:
         log(f"==> Counted: {actual} (expected: {expected_count}) for '{in_log}'")
         if actual != str(expected_count):
             raise Failure(f"{message}: {actual} instead of {expected_count}")
+
+
+def extract_report(test: ServerTest, log_text: str) -> list[str]:
+    """The log lines tests.server.report asks for, prefix stripped, never a Failure.
+
+    Grouped by pattern, in the order the config lists them, each group in log
+    order. A pattern that matches nothing says so: "0 missing potions" and "the
+    mod never said anything" must not look the same in a pull request.
+    """
+    lines: list[str] = []
+    seen: set[str] = set()
+    log_lines = log_text.splitlines()
+    for index, rule in enumerate(test.server["report"]):
+        matcher = compile_pattern(
+            rule.get("pattern"), rule.get("regex"), where=f"tests.server.report[{index}]"
+        )
+        found = [line for line in log_lines if matcher._match(line)]
+        if not found:
+            lines.append(f"(not reported: {matcher})")
+            continue
+        for line in found[:REPORT_LINES_PER_PATTERN]:
+            message = LOG_PREFIX.sub("", line).rstrip()
+            if message not in seen:
+                seen.add(message)
+                lines.append(message)
+        if len(found) > REPORT_LINES_PER_PATTERN:
+            lines.append(
+                f"(… {len(found) - REPORT_LINES_PER_PATTERN} more lines matching {matcher})"
+            )
+    return lines
+
+
+def write_report(test: ServerTest) -> None:
+    """Write extract_report() next to the log. Nothing at all when nothing is asked.
+
+    Called whatever the outcome: a server that failed its expectations may still
+    have printed what the reader needs, and a report that disappears exactly when
+    something went wrong is the one nobody trusts.
+    """
+    if not test.server["report"]:
+        return
+    log_path = test.project.root / test.log
+    log_text = (
+        log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+    )
+    try:
+        lines = extract_report(test, log_text)
+    except Failure as error:
+        # In a `finally`: raising here would replace the test's own verdict with
+        # a config typo. Said in the report instead, where it will be read.
+        lines = [f"(report error: {error})"]
+    test.report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -336,6 +403,8 @@ def run(test: ServerTest) -> None:
     log_path = project.root / test.log
     prepare_run_dir(test)
     log_path.unlink(missing_ok=True)
+    # A report from the previous run would be read as this one's.
+    test.report_path.unlink(missing_ok=True)
 
     command = [
         "./gradlew",
@@ -417,6 +486,8 @@ def run(test: ServerTest) -> None:
             if process.stdin and not process.stdin.closed:
                 process.stdin.close()
             _terminate(process)
+            # After the server is gone: lines logged on shutdown are in the file.
+            write_report(test)
 
     print(f"\n=== OK: the server started with {project.mod_id} and no fatal error ===")
     done = BOOT_DONE.search(log_path.read_text(encoding="utf-8", errors="replace"))

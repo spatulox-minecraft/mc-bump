@@ -77,7 +77,7 @@ already have:
 |---|---|
 | [Getting Started](https://github.com/spatulox-minecraft/mc-bump/wiki/Getting-Started) | What your mod repository needs, and the three workflow files to add. |
 | [Configuration](https://github.com/spatulox-minecraft/mc-bump/wiki/Configuration) | Every key of `.github/mc-bump.yml`, with its default. |
-| [Proving the mod works](https://github.com/spatulox-minecraft/mc-bump/wiki/Proving-the-mod-works) | `expect` and `expect-count`, turning "it booted" into "it worked". |
+| [Proving the mod works](https://github.com/spatulox-minecraft/mc-bump/wiki/Proving-the-mod-works) | `expect` and `expect-count`, turning "it booted" into "it worked"; `report`, putting what the mod says in the pull request. |
 | [Versions and compatibility](https://github.com/spatulox-minecraft/mc-bump/wiki/Versions-and-compatibility) | What mc-bump writes into your version numbers, and why. |
 | [Pipelines](https://github.com/spatulox-minecraft/mc-bump/wiki/Pipelines) | What each workflow does, job by job. |
 | [CLI](https://github.com/spatulox-minecraft/mc-bump/wiki/CLI) | Running everything locally, with no GitHub involved. |

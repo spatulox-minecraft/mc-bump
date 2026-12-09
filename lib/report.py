@@ -47,6 +47,8 @@ class Block:
     failed: bool = True
     #: qualifier shown next to the icon, e.g. "non blocking"
     note: str = ""
+    #: lines tests.server.report copied from the log, shown passed or failed
+    facts: tuple[str, ...] = ()
 
     @property
     def rank(self) -> int:
@@ -91,10 +93,38 @@ def collect(directory: Path) -> list[Block]:
                 kind=meta.get("kind") or "other",
                 failed=bool(meta.get("failed", True)),
                 note=meta.get("note") or "",
+                facts=read_facts(report / "facts.txt"),
             )
         )
 
     return sorted(blocks, key=lambda block: (block.rank, block.title))
+
+
+def read_facts(path: Path) -> tuple[str, ...]:
+    """The lines lib/server_test.write_report() left, or none when there is no file."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ()
+    return tuple(line for line in text.splitlines() if line.strip())
+
+
+def facts_section(blocks: list[Block]) -> str:
+    """What the mods asked to see, one fenced block per test that has something.
+
+    Independent of the outcome on purpose: a green run is exactly when nobody
+    opens the logs, so it is when these lines most need to be on the page.
+    """
+    parts = []
+    for block in blocks:
+        if not block.facts:
+            continue
+        lines = "\n".join(block.facts)
+        # Four backticks, for the same reason as details().
+        parts.append(f"**{block.title}**\n\n````\n{lines}\n````")
+    if not parts:
+        return ""
+    return "### Mod report\n\n" + "\n\n".join(parts)
 
 
 def failed_only(blocks: list[Block]) -> list[Block]:
@@ -141,6 +171,9 @@ def test_report(blocks: list[Block], log_tail: int = 100, heading: str = "## Tes
         rows.append(f"| {block.title} | {icon}{note} |")
 
     parts = [heading, "\n".join(rows)]
+    facts = facts_section(blocks)
+    if facts:
+        parts.append(facts)
     parts.extend(details(block, log_tail) for block in failed_only(blocks))
     return "\n\n".join(parts)
 
@@ -171,6 +204,12 @@ def blocks_from_matrix_status(
         version = parts[0]
         outcome = parts[1] if len(parts) > 1 else "build"
 
+        # Only where the server ran in THIS pass: after a build failure, the
+        # file left there belongs to an earlier pass of the escalation ladder.
+        facts: tuple[str, ...] = ()
+        if root is not None and outcome in ("ok", "server"):
+            facts = read_facts(root / f"server-test-{version}.report.txt")
+
         if outcome == "ok":
             blocks.append(
                 Block(
@@ -178,6 +217,7 @@ def blocks_from_matrix_status(
                     kind="server",
                     failed=False,
                     note="builds and boots",
+                    facts=facts,
                 )
             )
             continue
@@ -203,7 +243,9 @@ def blocks_from_matrix_status(
             candidate = root / log_name
             if candidate.is_file():
                 log = candidate.read_text(encoding="utf-8", errors="replace")
-        blocks.append(Block(title=title, log=log or "(no log)", kind=kind, note=note))
+        blocks.append(
+            Block(title=title, log=log or "(no log)", kind=kind, note=note, facts=facts)
+        )
 
     if not blocks and root is not None:
         candidate = root / fallback_log

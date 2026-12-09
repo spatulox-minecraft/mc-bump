@@ -48,6 +48,7 @@ tests:
     expect: []                     # see Proving the mod works
     expect-count: []
     fatal-extra: []                # added to the loader's own signatures
+    report: []                     # log lines copied into the pull request
 
 release:
   stores: [modrinth, curseforge]
@@ -238,8 +239,9 @@ ladder replays the whole matrix after each bump.
 | `expect` | `[]` | Phrases that must appear in the log. |
 | `expect-count` | `[]` | Numbers your mod reports, checked against your source. |
 | `fatal-extra` | `[]` | Extra failure signatures, added to the loader's own. |
+| `report` | `[]` | Log lines copied into the pull request. Never fails anything. |
 
-`expect` and `expect-count` have a page of their own:
+`expect`, `expect-count` and `report` have a page of their own:
 **[Proving the mod works](Proving-the-mod-works)**.
 
 The loader already contributes its own fatal signatures. For Fabric:

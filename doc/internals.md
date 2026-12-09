@@ -73,6 +73,14 @@ fatal signature, is every `expect` phrase present, does every `expect-count`
 number equal what `count_in_source()` counts. That is the part
 `tests/test_server_test.py` covers without booting anything.
 
+`extract_report()` is the pure function next to it that decides nothing: the
+lines `tests.server.report` asks for, written by `write_report()` to
+`server-test-<version>.report.txt` once the server is gone, pass or fail. The
+GitHub job matrix carries that file through the `report` action's `facts`
+input (`facts.txt` in the artifact); the sequential matrix leaves it in the
+workspace, where `blocks_from_matrix_status()` reads it, only for the versions
+whose server ran in the current pass of the ladder.
+
 `run()` is the process handling: flat world, watchdog off, world wiped between
 runs, `start_new_session` plus `killpg` because Gradle is a launcher and the JVM
 is the real server.

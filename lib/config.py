@@ -239,6 +239,13 @@ SCHEMA: dict = {
             ),
             # Globs too, added to the loader's own signatures.
             "fatal-extra": Field(list, default=[]),
+            # Lines copied from the log into the pull request, never asserted:
+            # what the mod wants a human to read, not what proves it works.
+            "report": Field(
+                list,
+                default=[],
+                record=Record(one_of=(("pattern", "regex"),)),
+            ),
         },
     },
     "release": {

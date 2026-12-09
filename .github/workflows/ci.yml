@@ -204,7 +204,26 @@ jobs:
           kind: ${{ steps.build.outcome != 'success' && 'build' || 'server' }}
           outcome: ${{ steps.build.outcome == 'success' && steps.server.outcome || steps.build.outcome }}
           log: matrix-${{ matrix.minecraft }}.log
+          facts: server-test-${{ matrix.minecraft }}.report.txt
           retention-days: ${{ needs.config.outputs.retention_days }}
+
+      # A pull request made by hand has no generated body to carry the
+      # tests.server.report lines: the run summary does, green or red.
+      - name: Mod report in the run summary
+        if: always()
+        env:
+          FACTS: server-test-${{ matrix.minecraft }}.report.txt
+          MC: ${{ matrix.minecraft }}
+        run: |
+          if [ -s "$FACTS" ]; then
+            {
+              echo "### Mod report — Minecraft $MC"
+              echo
+              echo '````'
+              cat "$FACTS"
+              echo '````'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload the server logs
         if: always()

@@ -139,6 +139,16 @@ jobs:
           LOG: server-test-green.log
         run: python3 scripts/headless-server-test.py
 
+      # tests.server.report asserts nothing, so nothing above would notice it
+      # silently writing an empty file, or none at all.
+      - name: The report lines were extracted
+        working-directory: testmod/fabric
+        run: |
+          set -euo pipefail
+          cat server-test-green.report.txt
+          grep -qx 'Registered [0-9]* markers' server-test-green.report.txt
+          grep -qxF '(not reported: This line is never logged)' server-test-green.report.txt
+
       # The other direction, and the one an unrun fixture never proves. Two
       # assertions per scenario: a non-zero exit alone would let a Gradle or
       # network failure read as "the detection works".
