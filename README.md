@@ -1,5 +1,9 @@
 # mc-bump
 
+> **`@v1` is deprecated: do not use it.** This line is no longer maintained.
+> Replace `@v1` with `@v2` in your workflows, a v1 config runs on it unchanged.
+> See [Migrating](https://github.com/spatulox-minecraft/mc-bump/wiki/Migrating#from-v1-to-v2).
+
 > This is a school project where we needed to entirely code the project with AI
 > while deciding the architecture, functionality and more.
 > At one point of the project, it might be humanly rework if I have time,

@@ -34,6 +34,23 @@ permissions:
   issues: write
 
 jobs:
+  # v1 is deprecated. Every run says so where the caller looks first: an
+  # annotation on the run, and a line in its summary. No permission at all, and
+  # nothing depends on it, so it changes no outcome.
+  deprecated:
+    name: mc-bump @v1 is deprecated
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Say so
+        run: |
+          echo "::warning title=mc-bump @v1 is deprecated::mc-bump @v1 is deprecated and no longer maintained: do not use it. Move to @v2, a v1 config runs on it unchanged: https://github.com/spatulox-minecraft/mc-bump/wiki/Migrating#from-v1-to-v2"
+          {
+            echo "### :warning: mc-bump \`@v1\` is deprecated"
+            echo
+            echo "It is no longer maintained: do not use it. Replace \`@v1\` with \`@v2\` in your workflows, a v1 config runs on it unchanged. See [Migrating](https://github.com/spatulox-minecraft/mc-bump/wiki/Migrating#from-v1-to-v2)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Cheap and first: everything downstream branches on this, and reading a config
   # must not cost a JDK.
   config:

@@ -21,6 +21,11 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: mc-bump @v1 is deprecated
+      shell: bash
+      run: |
+        echo "::warning title=mc-bump @v1 is deprecated::mc-bump @v1 is deprecated and no longer maintained: do not use it. Move to @v2, a v1 config runs on it unchanged: https://github.com/spatulox-minecraft/mc-bump/wiki/Migrating#from-v1-to-v2"
+
     - name: Install PyYAML
       shell: bash
       run: python3 -m pip install --quiet --disable-pip-version-check pyyaml

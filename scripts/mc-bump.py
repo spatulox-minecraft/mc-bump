@@ -467,7 +467,16 @@ def main() -> int:
     return 0
 
 
+DEPRECATED = (
+    "warning: mc-bump v1 is deprecated and no longer maintained, do not use it. "
+    "Move to v2, a v1 config runs on it unchanged: https://github.com/spatulox-minecraft/mc-bump/wiki/Migrating#from-v1-to-v2"
+)
+
+
 if __name__ == "__main__":
+    # In CI the workflows and the composite action already annotate the run.
+    if not os.environ.get("GITHUB_ACTIONS"):
+        print(DEPRECATED, file=sys.stderr)
     try:
         sys.exit(main())
     except Failure as error:
