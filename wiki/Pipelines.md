@@ -307,6 +307,11 @@ anything left to do.
 CurseForge's listing API needs a key the upload token is not; the GitHub API is
 free, authenticated by `github.token`, and authoritative.
 
+It builds its jars with `./gradlew assemble`, not `build`: the jars are the
+same, and the tests `build` would add already ran in the matrix. Running them
+again only meant one more download from Maven Central, and a 429 there once left
+a version published on the stores but not on GitHub.
+
 The practical consequence: delete the release, re-run the workflow, and it comes
 back — jars, compatibility table and generated notes included. No tag is ever
 created ahead of a successful upload, so the invariant above still holds.
