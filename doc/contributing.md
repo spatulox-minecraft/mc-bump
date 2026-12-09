@@ -17,7 +17,7 @@ Standard library only, except PyYAML in `config.py`. No `bash`, no `jq`, no
 | | |
 |---|---|
 | `lib/` | Everything mc-bump knows how to do, as importable modules. |
-| `scripts/` | Four executables: argument parsing, environment variables and exit codes around `lib/`. |
+| `scripts/` | Five executables: argument parsing, environment variables and exit codes around `lib/`. |
 | `tests/` | `unittest`, no network. |
 | `.github/workflows/` | The three reusable pipelines, plus the `internal-*` ones this repository runs on itself. |
 | `.github/actions/` | `setup`, `report`, `report-issue`, `virtual-display`, composite actions shared by the pipelines. |
@@ -48,6 +48,7 @@ scenario reality happens to present that day.
 | `test_server_test.py` | What the log has to say, without booting anything. |
 | `test_update.py` | The file rewrites, over a real temporary repository. |
 | `test_report.py` | What a human reads when something breaks. |
+| `test_datagen.py` | What git reports after a regeneration, over a real temporary repository. |
 
 ### The fixture
 

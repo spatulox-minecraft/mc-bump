@@ -31,7 +31,8 @@ from .versions import channel_of, target_release_of
 
 #: Most severe first. A build failure explains a server failure, which explains a
 #: gametest failure, so the reader should meet them in that order.
-SEVERITY = {"build": 0, "server": 1, "unit": 2, "gametest": 3}
+#: Stale generated data explains neither, and is explained by a broken build.
+SEVERITY = {"build": 0, "server": 1, "unit": 2, "datagen": 3, "gametest": 4}
 
 ICON_OK = ":white_check_mark:"
 ICON_KO = ":x:"
@@ -167,7 +168,9 @@ def test_report(blocks: list[Block], log_tail: int = 100, heading: str = "## Tes
     rows = ["| test | result |", "|---|---|"]
     for block in blocks:
         icon = ICON_KO if block.failed else ICON_OK
-        note = f" — {block.note}" if block.note else ""
+        # strip(): the workflows pass ' ' for "no note", since an empty string
+        # in a GitHub expression falls through to the `||` branch.
+        note = f" — {block.note.strip()}" if block.note.strip() else ""
         rows.append(f"| {block.title} | {icon}{note} |")
 
     parts = [heading, "\n".join(rows)]

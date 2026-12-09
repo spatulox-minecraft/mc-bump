@@ -1,10 +1,10 @@
 # `scripts/` — the entry points
 
-Four executables. Each one is argument parsing, environment variables and exit
+Five executables. Each one is argument parsing, environment variables and exit
 codes around `lib/` — every decision lives in the library, so the CI and a local
 run go through strictly the same code.
 
-All four:
+All five:
 
 - run **from the mod repository**, not from here. The mod root is found by
   walking up from `$MOD_ROOT` or the cwd looking for `.github/mc-bump.yml`;
@@ -58,6 +58,18 @@ nothing newer to move to.
 `run_tests()` calls `run_with_escalation()` **in process** rather than shelling
 out to `test-with-escalation.py`: when the ladder was bash, an exit code was all
 a caller could learn from it.
+
+### `check-datagen.py` — is the committed data still what the datagen makes
+
+Runs the datagen task (`tests.datagen.task`, the loader's by default), then
+`lib.datagen.check()` compares `tests.datagen.output` with what git has.
+
+Exit codes: `0` up to date, `1` files added, removed or modified (listed at the
+end), `2` the task itself failed or the config is wrong, so nothing was compared.
+
+Flags: `--root`, and `--restore` to put the output back as committed afterwards.
+The auto-update needs it: it commits with `git add -u`, which would carry the
+files the datagen deleted.
 
 ### `headless-server-test.py` — one server
 Boots a dedicated server with the mod on the version currently in

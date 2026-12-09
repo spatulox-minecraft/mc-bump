@@ -160,6 +160,10 @@ class Loader(ABC):
     def client_gametest_task(self) -> str:
         return "runClientGameTest"
 
+    def datagen_task(self) -> str:
+        """Gradle task regenerating the data a mod commits (see lib/datagen.py)."""
+        return "runDatagen"
+
     @abstractmethod
     def mod_loaded_pattern(self, mod_id: str) -> str:
         """Regex proving the mod was actually LOADED, not merely on the classpath.

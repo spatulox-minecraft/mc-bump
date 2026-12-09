@@ -50,10 +50,11 @@ class CollectTest(unittest.TestCase):
         write_report(self.dir, "unit", title="Unit tests", kind="unit", log="x")
         write_report(self.dir, "server", title="Server 26.2", kind="server", log="x")
         write_report(self.dir, "build", title="Build 26.1", kind="build", log="x")
+        write_report(self.dir, "datagen", title="Generated data", kind="datagen", log="x")
 
         self.assertEqual(
             [b.kind for b in report.collect(self.dir)],
-            ["build", "server", "unit", "gametest"],
+            ["build", "server", "unit", "datagen", "gametest"],
         )
 
     def test_a_malformed_report_is_kept_under_a_fallback_title(self):
@@ -192,6 +193,10 @@ class TestReportTest(unittest.TestCase):
         rendered = report.test_report(self.BLOCKS)
         self.assertIn("| Headless server — 26.1.1 | :x: |", rendered)
         self.assertIn("| Unit tests | :white_check_mark: |", rendered)
+
+    def test_a_blank_note_adds_no_dash(self):
+        rendered = report.test_report([report.Block(title="Generated data", kind="datagen", note=" ")])
+        self.assertIn("| Generated data | :x: |", rendered)
 
     def test_the_note_qualifies_the_icon(self):
         self.assertIn("| Client gametest | :x: — non blocking |", report.test_report(self.BLOCKS))

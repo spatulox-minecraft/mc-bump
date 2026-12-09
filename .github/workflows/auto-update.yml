@@ -266,6 +266,32 @@ jobs:
           log: gametest.log
           upload: "false"
 
+      # On the final dependencies, after the ladder. Always non blocking here,
+      # whatever workflows.datagen.blocking says: the update does not touch the
+      # committed data, which keeps working, and whether a regeneration is right
+      # is a human's call (the namespace move that motivated this check was a
+      # regeneration that was wrong). --restore because the commits below use
+      # `git add -u`, which would otherwise carry the deleted files along.
+      - name: Generated data
+        id: datagen
+        if: steps.update.outputs.status == 'updated' && steps.setup.outputs.datagen == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          python3 .mc-bump/scripts/check-datagen.py --restore 2>&1 | tee datagen.log
+
+      - if: steps.datagen.outcome != ''
+        uses: ./.mc-bump/.github/actions/report
+        with:
+          name: datagen
+          title: Generated data
+          kind: datagen
+          outcome: ${{ steps.datagen.outcome }}
+          note: non blocking
+          log: datagen.log
+          upload: "false"
+
       # What decides whether compatibility can be claimed, and whether a crash
       # issue is opened. The gametest is deliberately absent: it reports, it does
       # not veto.
@@ -367,6 +393,7 @@ jobs:
             test-matrix-status.txt
             build-*.log
             server-test-*.log
+            datagen.log
             run/logs/
           retention-days: ${{ steps.setup.outputs.retention_days }}
           if-no-files-found: ignore
