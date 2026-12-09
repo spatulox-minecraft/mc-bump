@@ -187,6 +187,43 @@ jobs:
           chmod +x gradlew
           python3 .mc-bump/scripts/test-with-escalation.py 2>&1 | tee test-matrix.log
 
+      # The unit tests ran BEFORE the ladder, on the frozen dependencies and the
+      # build plugin the update wrote. When the ladder moved any of them, a red
+      # result from back then says nothing about the branch as it now stands (a
+      # Loom that cannot set Minecraft up fails the unit tests exactly like the
+      # matrix), so they run again, and that is the result that counts.
+      - name: Unit tests, again after the escalation
+        id: unit_again
+        if: steps.update.outputs.status == 'updated' && steps.unit.outcome == 'failure'
+        env:
+          TASK: ${{ steps.setup.outputs.unit_task }}
+        run: |
+          set -uo pipefail
+          if [ ! -s test-escalation.txt ]; then
+            echo "The ladder moved nothing: the first run stands."
+            echo "rerun=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          rc=0
+          ./gradlew "$TASK" --stacktrace --console=plain 2>&1 | tee unit-tests.log || rc=$?
+          echo "rerun=true" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -eq 0 ]; then
+            echo "outcome=success" >> "$GITHUB_OUTPUT"
+          else
+            echo "outcome=failure" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Same name as the first report: it replaces it.
+      - if: steps.unit_again.outputs.rerun == 'true'
+        uses: ./.mc-bump/.github/actions/report
+        with:
+          name: unit
+          title: Unit tests (JUnit)
+          kind: unit
+          outcome: ${{ steps.unit_again.outputs.outcome }}
+          log: unit-tests.log
+          upload: "false"
+
       # A real client on a virtual display with software OpenGL and Vulkan, so
       # the GLFW clients and the SDL3 clients of 26.3+ both find a backend.
       # Declared non blocking by most mods, which is why it never fails the run
@@ -235,11 +272,14 @@ jobs:
       - name: Blocking verdict
         id: tests
         if: steps.update.outputs.status == 'updated'
+        env:
+          # The run after the escalation, when there was one, replaces the first.
+          UNIT: ${{ steps.unit_again.outputs.rerun == 'true' && steps.unit_again.outputs.outcome || steps.unit.outcome }}
         run: |
           set -euo pipefail
           BROKEN=""
           [ "${{ steps.matrix.outcome }}" = "success" ] || BROKEN="$BROKEN matrix"
-          if [ "${{ steps.unit.outcome }}" != "" ] && [ "${{ steps.unit.outcome }}" != "success" ]; then
+          if [ "$UNIT" != "" ] && [ "$UNIT" != "success" ]; then
             BROKEN="$BROKEN unit-tests"
           fi
           if [ -n "$BROKEN" ]; then
@@ -261,7 +301,7 @@ jobs:
           import os
           from lib.config import load
           from lib.github import output
-          from lib.gradle import read_property
+          from lib.gradle import read_property, read_wrapper_gradle_version
           project = load()
           text = project.paths.gradle_properties.read_text(encoding='utf-8')
           keys = project.loader.gradle_keys
@@ -269,6 +309,8 @@ jobs:
           for role in ('loader', 'api', 'buildtool'):
               pairs[role + '_version'] = read_property(text, keys[role])
               pairs[role + '_key'] = keys[role]
+          # the build plugin rung of the ladder moves the wrapper too
+          pairs['gradle_version'] = read_wrapper_gradle_version(project.paths)
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(output(pairs) + '\n')
           "
@@ -291,7 +333,7 @@ jobs:
           BODY="$(awk '{ printf "%s %s -> %s\n", $1, $2, $3 }' test-escalation.txt)"
           MESSAGE=(-m "chore(mc): validate Minecraft $MC (build + headless server)")
           if [ -n "$BODY" ]; then
-            MESSAGE+=(-m "Needed an escalation of the frozen dependencies:"$'\n'"$BODY")
+            MESSAGE+=(-m "Needed an escalation:"$'\n'"$BODY")
           fi
           git diff --cached --quiet || git commit "${MESSAGE[@]}"
 
@@ -323,6 +365,7 @@ jobs:
             test-matrix.log
             test-escalation.txt
             test-matrix-status.txt
+            build-*.log
             server-test-*.log
             run/logs/
           retention-days: ${{ steps.setup.outputs.retention_days }}
@@ -347,8 +390,10 @@ jobs:
           BUILDTOOL_KEY: ${{ steps.final.outputs.buildtool_key }}
           BUILDTOOL: ${{ steps.final.outputs.buildtool_version }}
           BUILDTOOL_NOTE: ${{ steps.update.outputs.buildtool_note }}
-          GRADLE: ${{ steps.update.outputs.gradle_version }}
+          BUILDTOOL_UPDATE: ${{ steps.update.outputs.buildtool_version }}
+          GRADLE: ${{ steps.final.outputs.gradle_version }}
           GRADLE_NOTE: ${{ steps.update.outputs.gradle_note }}
+          GRADLE_UPDATE: ${{ steps.update.outputs.gradle_version }}
           AVAILABLE_LOADER: ${{ steps.update.outputs.available_loader_version }}
           AVAILABLE_API: ${{ steps.update.outputs.available_api_version }}
           JAVA: ${{ steps.update.outputs.java_version }}
@@ -359,6 +404,16 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+
+          # The update's notes explain what IT wrote. When the build plugin rung of
+          # the ladder moved the plugin or the wrapper afterwards, they no longer
+          # describe the value shown, the escalation table does.
+          if [ "$BUILDTOOL" != "$BUILDTOOL_UPDATE" ]; then
+            BUILDTOOL_NOTE="moved by the escalation after a build plugin error, see below"
+          fi
+          if [ -n "$GRADLE" ] && [ "$GRADLE" != "$GRADLE_UPDATE" ]; then
+            GRADLE_NOTE="moved with the build plugin by the escalation, see below"
+          fi
 
           if [ "$TESTS" = "success" ]; then
             echo "draft=false" >> "$GITHUB_OUTPUT"

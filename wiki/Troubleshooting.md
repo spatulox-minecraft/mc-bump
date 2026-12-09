@@ -115,7 +115,9 @@ Without this guard the whole matrix would happily boot the same version three
 times and report green.
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 `the server booted Minecraft 26.3 Release Candidate 3 while 26.3-rc-3 was
 expected`: v1 compares the id to the name Minecraft logs, and they only match for
@@ -202,6 +204,21 @@ week.
 
 Also normal: that rung of the ladder cannot change anything, because the
 dependency is already on the newest release for the current Minecraft version.
+
+### `the build plugin fails on its own code and loom_version is already the newest release`
+
+The new Minecraft version broke fabric-loom itself, and no fabric-loom release
+your `java_version` can run fixes it yet. The ladder stopped there on purpose,
+leaving the loader and its API frozen: they cannot fix a Loom that cannot set
+Minecraft up. Wait for a fabric-loom release, then run the auto-update again
+(`force: true` if the branch is already on that Minecraft version). See
+[when the build plugin itself breaks](Versions-and-compatibility#when-the-build-plugin-itself-breaks).
+
+### `the build plugin still fails on its own code with loom_version=...`
+
+Same situation, one step later: the newest fabric-loom was tried, and the
+whole matrix replayed with it, and Loom still throws. The draft pull request
+keeps that newest Loom and its Gradle wrapper as the starting point.
 
 ### `mod_version = '1.1.0' does not match version.format = '{mc}-{mod}'`
 

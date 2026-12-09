@@ -17,6 +17,12 @@ as a reaction to a failure, one at a time:
               KO -> bump loader -> whole matrix again
                       KO -> the mod is really broken
 
+One rung comes before those, and only when a build failed INSIDE the build
+plugin (Loom throwing on Minecraft 26.4's LWJGL version, say). The plugin is not
+frozen, it is simply behind: it moves to its newest release, the Gradle wrapper
+follows, and the matrix runs again. If the plugin still fails on its own code,
+the ladder stops there, since no API or loader can fix it.
+
 Each rung re-runs the WHOLE matrix, not just the version that failed: a newer API
 is exactly the kind of change that fixes the newest version while breaking an
 older one of the same series, and the range promises them all.
@@ -37,18 +43,22 @@ from .config import Project
 from .gradle import read_property, set_property, write_preserving_final_newline
 from .server_test import ServerTest
 from .server_test import run as run_server_test
-from .update import bump_dependency, list_test_versions
+from .update import bump_buildtool, bump_dependency, list_test_versions
 
 #: What the matrix wrote, one "<version> <outcome>" per line. The pull request
 #: body reads this rather than recomputing the list: by then a revert may have
 #: restored the previous, shorter list of supported versions.
 STATUS_FILE = "test-matrix-status.txt"
 
-#: What the ladder moved, one "<gradle key> <from> <to>" per line.
+#: What the ladder moved, one "<gradle key> <from> <to>" per line. The Gradle
+#: wrapper, which the build plugin rung may move, is written as GRADLE_WRAPPER.
 ESCALATION_FILE = "test-escalation.txt"
+GRADLE_WRAPPER = "gradle-wrapper"
 
 OK = "ok"
 BUILD_FAILED = "build"
+#: the build failed inside the build plugin itself (Loader.buildtool_failure)
+BUILDTOOL_FAILED = "buildtool"
 SERVER_FAILED = "server"
 
 
@@ -57,6 +67,8 @@ class VersionOutcome:
     minecraft: str
     outcome: str
     seconds: int = 0
+    #: for BUILDTOOL_FAILED, the build plugin's root exception
+    detail: str = ""
 
     @property
     def ok(self) -> bool:
@@ -74,6 +86,10 @@ class MatrixResult:
     @property
     def failed(self) -> list[VersionOutcome]:
         return [o for o in self.outcomes if not o.ok]
+
+    @property
+    def buildtool_failures(self) -> list[VersionOutcome]:
+        return [o for o in self.outcomes if o.outcome == BUILDTOOL_FAILED]
 
     def as_status_file(self) -> str:
         return "".join(f"{o.minecraft} {o.outcome}\n" for o in self.outcomes)
@@ -120,7 +136,7 @@ def run_matrix(
         if not _gradle_build(project, minecraft, build_log):
             print(f"=== FAILED: build on Minecraft {minecraft} ===")
             print(_tail(build_log, 100))
-            result.outcomes.append(VersionOutcome(minecraft, BUILD_FAILED))
+            result.outcomes.append(_build_failure(project, minecraft, build_log))
             status_path.write_text(result.as_status_file(), encoding="utf-8")
             continue
 
@@ -156,6 +172,20 @@ def run_matrix(
             f"version(s) broken: {broken} ==="
         )
     return result
+
+
+def _build_failure(project: Project, minecraft: str, build_log: Path) -> VersionOutcome:
+    """A failed build, told apart from a failure of the build plugin itself."""
+    text = (
+        build_log.read_text(encoding="utf-8", errors="replace")
+        if build_log.is_file()
+        else ""
+    )
+    reason = project.loader.buildtool_failure(text)
+    if reason:
+        print(f"==> The build plugin itself failed on Minecraft {minecraft}: {reason}")
+        return VersionOutcome(minecraft, BUILDTOOL_FAILED, detail=reason)
+    return VersionOutcome(minecraft, BUILD_FAILED)
 
 
 def _boot_with_one_retry(
@@ -224,7 +254,8 @@ def run_with_escalation(
     floor is only engraved by --mark-supported, once the matrix has proven it.
 
     The rungs come from the loader module, so a loader with a different set of
-    frozen dependencies needs no change here.
+    frozen dependencies needs no change here. So does the build plugin rung,
+    tried first and only when Loader.buildtool_failure() recognised a build.
     """
     escalations: list[Escalation] = []
     escalation_path = project.root / escalation_file
@@ -243,6 +274,14 @@ def run_with_escalation(
         return result, escalations
 
     print("\n==> The matrix failed with the frozen dependencies, escalating.")
+
+    # The build plugin first, and only when the build failed INSIDE it: no API
+    # or loader can fix a Loom that cannot even set Minecraft up, and bumping
+    # them anyway costs a whole matrix each for two bumps nobody needed.
+    if result.buildtool_failures:
+        result, stop = _escalate_buildtool(project, result, escalations, record, status_file)
+        if stop:
+            return result, escalations
 
     for rung in project.loader.escalation_rungs():
         role = next(
@@ -278,6 +317,63 @@ def run_with_escalation(
         for entry in escalations:
             print(f"  {entry.gradle_key}: {entry.before} -> {entry.after}")
     return result, escalations
+
+
+def _escalate_buildtool(
+    project: Project,
+    result: MatrixResult,
+    escalations: list[Escalation],
+    record,
+    status_file: str,
+) -> tuple[MatrixResult, bool]:
+    """The build plugin rung. Returns the latest matrix, and whether to stop.
+
+    Stops when the matrix goes green, and when the build plugin still fails on
+    its own code afterwards (or has nothing newer): the API and the loader are
+    then irrelevant, Minecraft is simply ahead of the build plugin for now.
+    Carries on down the normal ladder once the failure is no longer the build
+    plugin's: the next red is about the mod, which the other rungs may fix.
+    """
+    key = project.loader.gradle_keys["buildtool"]
+    for outcome in result.buildtool_failures:
+        print(f"==> {key} failed on Minecraft {outcome.minecraft}: {outcome.detail}")
+
+    print(f"\n==> Escalation: build plugin ({key})")
+    bumped = bump_buildtool(project, dry_run=False, log=print)
+    if bumped["status"] == "already-latest":
+        print(
+            f"\n=== FAILED: the build plugin fails on its own code and {key} is "
+            f"already the newest release this Java can run. Minecraft is ahead of "
+            f"it: the loader and its API cannot help, they were left frozen. ==="
+        )
+        return result, True
+
+    before, after = bumped[f"previous_{key}"] or "", bumped[key]
+    escalations.append(Escalation(key, before, after))
+    if bumped["gradle_version"] != bumped["previous_gradle_version"]:
+        escalations.append(
+            Escalation(
+                GRADLE_WRAPPER,
+                bumped["previous_gradle_version"] or "",
+                bumped["gradle_version"],
+            )
+        )
+    record()
+
+    print(f"\n#################### Matrix: {key}={after} ####################")
+    result = run_matrix(project, status_file=status_file)
+    if result.ok:
+        print(f"\n=== OK: fixed by {key} {before} -> {after} ===")
+        return result, True
+    if result.buildtool_failures:
+        print(
+            f"\n=== FAILED: the build plugin still fails on its own code with "
+            f"{key}={after}. The loader and its API were left frozen. ==="
+        )
+        return result, True
+
+    print(f"==> {key}={after} got past the build plugin, the matrix is still red.")
+    return result, False
 
 
 def pin_property(project: Project, key: str, value: str) -> None:

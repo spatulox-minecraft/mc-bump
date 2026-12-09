@@ -187,6 +187,11 @@ def blocks_from_matrix_status(
             kind = "server"
             note = "builds, but the server did not start"
             log_name = f"server-test-{version}.log"
+        elif outcome == "buildtool":
+            title = f"Build — Minecraft {version}"
+            kind = "build"
+            note = "the build plugin itself failed"
+            log_name = f"build-{version}.log"
         else:
             title = f"Build — Minecraft {version}"
             kind = "build"
@@ -288,11 +293,14 @@ def escalation_section(escalation_lines: str) -> str:
     return (
         "## Escalation\n\n"
         "The matrix failed with the frozen dependencies, so they were bumped one "
-        "at a time, replaying the **whole** matrix after each bump.\n\n"
+        "at a time, replaying the **whole** matrix after each bump. The build "
+        "plugin, with the Gradle wrapper it needs, only moves when the build "
+        "failed inside it, and before anything else.\n\n"
         f"{table}\n\n"
-        "A bump that fixed the matrix is recorded in the mod metadata as a "
-        "dependency floor, so a user on an older version is told to update "
-        "instead of crashing.\n"
+        "A loader or API bump that fixed the matrix is recorded in the mod "
+        "metadata as a dependency floor, so a user on an older version is told to "
+        "update instead of crashing. The build plugin gets none: it is not in the "
+        "jar.\n"
     )
 
 

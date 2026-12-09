@@ -100,7 +100,9 @@ No task backs `github`
 in `release.stores`: the release job attaches the jars `build` already produced.
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 The publish tasks are called with no `-Prelease_type`: v1 only ever publishes
 Minecraft releases.
@@ -197,16 +199,9 @@ working: on a `schedule` trigger `inputs` is empty, and an empty string is not a
 boolean.
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
 
-The three workflows are the same with `@v1` in each `uses:`. The
-`minecraft-version` input there means "Empty = latest release".
-
-```yaml
-    uses: spatulox-minecraft/mc-bump/.github/workflows/ci.yml@v1
-    uses: spatulox-minecraft/mc-bump/.github/workflows/auto-update.yml@v1
-    uses: spatulox-minecraft/mc-bump/.github/workflows/release.yml@v1
-```
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 </details>
 
@@ -273,13 +268,15 @@ If the second one is green, your CI will be too. See [CLI](CLI) for the rest.
 commit SHA instead if you want the pipeline to change only when you say so.
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
 
-`@v1` still works, and follows the v1 line. It has no
-[release channels](Configuration#minecraft), and shares
-[the toolchain](Versions-and-compatibility#the-toolchain) handling with v2. Moving
-to `@v2` needs no config change: every new key defaults to the v1 behaviour,
-see [Migrating](Migrating#from-v1-to-v2).
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
+
+A mod still on `@v1` should move now. v1 has no
+[release channels](Configuration#minecraft) and no
+[build plugin rung](Versions-and-compatibility#when-the-build-plugin-itself-breaks)
+in its escalation ladder, and gets no fixes. Moving to `@v2` needs no config
+change: every new key defaults to the v1 behaviour.
 
 </details>
 

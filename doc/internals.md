@@ -141,3 +141,17 @@ reaches "Starting minecraft server version". A mod that is genuinely broken
 newer API is exactly the kind of change that fixes the newest version while
 breaking an older one of the same series. The rungs come from the loader, so a
 loader with different frozen dependencies needs no change here.
+
+One rung is not a `Rung`: the build plugin. A failed build goes through
+`Loader.buildtool_failure(log)`, which reads `gradle.root_cause()` (the innermost
+exception of the `--stacktrace` output, and its first frame outside the JDK).
+When that frame is the build plugin's, the version's outcome is `buildtool`
+instead of `build`, and `_escalate_buildtool()` runs before every other rung:
+`update.bump_buildtool()` asks `Loader.newest_buildtool()` for the newest release
+the Java can run, of any line, writes it and the Gradle wrapper it needs, and
+the whole matrix runs again. A build plugin that still fails on its own code, or
+has nothing newer, stops the ladder: the API and the loader stay frozen. Past it,
+the usual rungs follow.
+
+The status file spells that outcome `buildtool`, and the escalation file spells
+the wrapper `gradle-wrapper`, next to the gradle.properties keys.

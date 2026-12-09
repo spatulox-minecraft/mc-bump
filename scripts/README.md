@@ -43,6 +43,7 @@ is set, and `--json` prints the same dict on stdout.
 | `--mark-supported` | Add the current version to `supported_minecraft_versions`, recompute the range and the jar name. **Only after a green matrix** — this list is what the stores announce. |
 | `--revert-compat` | Restore the claims from the snapshot, keeping the version bumps. |
 | `--bump-api` / `--bump-loader` | One rung of the ladder, driven by `test-with-escalation.py`. |
+| `--bump-buildtool` / `--bump-loom` | The build plugin rung, only after a build that failed inside fabric-loom: newest stable Loom of any line the `java_version` can run, and the Gradle wrapper it needs. |
 | `--list-test-versions` | Print the versions the matrix must boot, one per line. |
 
 Other flags: `--dry-run` (show, write nothing), `--force` (reapply the version
@@ -94,8 +95,10 @@ sequential path the ladder needs.
 
 ### `test-with-escalation.py` — the matrix plus the ladder
 `test-matrix.py`, and on failure bump the frozen dependencies one at a time —
-API first, then loader — replaying the **whole** matrix after each bump. Exits
-`1` when it is still red after every rung.
+API first, then loader — replaying the **whole** matrix after each bump. A build
+that failed inside fabric-loom moves Loom and its Gradle wrapper first, and stops
+the ladder if Loom still fails on its own code. Exits `1` when it is still red
+after every rung.
 
 Flags: `--status-file`, `--escalation-file`, `--root`. Environment:
 `ESCALATION_FILE` (default `test-escalation.txt`), plus everything

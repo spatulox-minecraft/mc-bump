@@ -221,6 +221,17 @@ class MatrixStatusTest(unittest.TestCase):
         self.assertTrue(by_title["Headless server — Minecraft 26.1.1"].failed)
         self.assertTrue(by_title["Build — Minecraft 26.1.2"].failed)
 
+    def test_a_build_plugin_failure_is_a_build_failure_that_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "build-26.4.log").write_text("Caused by: boom\n", encoding="utf-8")
+            [block] = report.blocks_from_matrix_status("26.4 buildtool\n", root)
+        self.assertEqual(block.title, "Build — Minecraft 26.4")
+        self.assertEqual(block.kind, "build")
+        self.assertTrue(block.failed)
+        self.assertEqual(block.note, "the build plugin itself failed")
+        self.assertIn("boom", block.log)
+
     def test_it_renders_the_same_way_as_the_job_matrix(self):
         rendered = report.test_report(
             report.blocks_from_matrix_status("26.1 ok\n26.1.1 server\n")
@@ -283,6 +294,14 @@ class EscalationTest(unittest.TestCase):
         section = report.escalation_section("fabric_api_version 0.155.2 0.156.0\n")
         self.assertIn("`fabric_api_version`", section)
         self.assertIn("`0.155.2` -> `0.156.0`", section)
+
+    def test_the_build_plugin_and_its_wrapper_are_rows_too(self):
+        section = report.escalation_section(
+            "loom_version 1.18.2 1.19.7\ngradle-wrapper 9.7.1 9.8.0\n"
+        )
+        self.assertIn("| `loom_version` | `1.18.2` -> `1.19.7` |", section)
+        self.assertIn("| `gradle-wrapper` | `9.7.1` -> `9.8.0` |", section)
+        self.assertIn("The build plugin gets none", section)
 
 
 if __name__ == "__main__":

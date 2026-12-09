@@ -10,13 +10,9 @@ python3 -m pip install pyyaml
 ```
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
 
-The default branch is the v2 line. Clone the v1 tag instead:
-
-```bash
-git clone --branch v1 https://github.com/spatulox-minecraft/mc-bump.git ../mc-bump
-```
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 </details>
 
@@ -69,6 +65,7 @@ Mutually exclusive. Without one, it updates and stops.
 | `--revert-compat` | Restore the claims from the snapshot, keeping the version bumps. |
 | `--bump-api` | One rung of the ladder: move the frozen API to the newest release for the current `minecraft_version`. |
 | `--bump-loader` | Same, for the loader. |
+| `--bump-buildtool` or `--bump-loom` | The build plugin rung, for a build that failed inside fabric-loom: move it to its newest stable release of any line that `java_version` can run, and the Gradle wrapper to what that release declares. See [when the build plugin itself breaks](Versions-and-compatibility#when-the-build-plugin-itself-breaks). |
 
 ### Flags
 
@@ -82,7 +79,9 @@ Mutually exclusive. Without one, it updates and stops.
 | `--root PATH` | Your mod's repository. |
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 | Flag | |
 |---|---|
@@ -230,7 +229,9 @@ PYTHONPATH=$MCB python3 -m lib.config --channel 26.2-rc-1  # rc: release, rc, pr
 ```
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 No `--channel` flag.
 

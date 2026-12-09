@@ -9,7 +9,8 @@ they live in versions.py.
 Three kinds of loader specific knowledge:
 
     resolution   which loader/API/build plugin versions match a Minecraft version,
-                 and whether the loader supports it at all
+                 whether the loader supports it at all, and whether a failed
+                 build is the build plugin's fault
     metadata     the file that declares the mod and its dependency ranges, and the
                  syntax of those ranges
     runtime      the gradle task that boots a server, and what a loaded mod looks
@@ -103,6 +104,28 @@ class Loader(ABC):
     @abstractmethod
     def escalation_rungs(self) -> list[Rung]:
         """Frozen dependencies, ordered from the least to the most invasive."""
+
+    # -- the build plugin rung ----------------------------------------------
+    # Not a Rung: the build plugin is not a frozen dependency, it only moves when
+    # the build failed INSIDE it, and it drags the Gradle wrapper along. A loader
+    # that leaves both methods alone simply never gets that rung.
+    def buildtool_failure(self, build_log: str) -> str | None:
+        """Why this failed build is the build plugin's fault, or None.
+
+        The answer is what the report quotes, typically the root exception. Be
+        strict: a None sends the failure down the normal ladder, a false positive
+        stops the ladder after the build plugin.
+        """
+        return None
+
+    def newest_buildtool(self, minecraft_version: str, env: BuildEnv) -> Resolved | None:
+        """The newest build plugin `env.java` can run, and the wrapper it needs.
+
+        Only `buildtool`, `gradle` and `extra` matter. `buildtool` equal to
+        `env.buildtool` means there is nothing newer. None: this loader has no
+        build plugin rung.
+        """
+        return None
 
     # -- metadata ----------------------------------------------------------
     @abstractmethod

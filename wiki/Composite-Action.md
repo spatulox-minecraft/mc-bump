@@ -11,18 +11,9 @@ repository checked out in the workspace, so you can build a pipeline of your own
 ```
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
 
-Same inputs, same scripts, on the v1 line:
-
-```yaml
-- uses: spatulox-minecraft/mc-bump@v1
-  with:
-    command: test-matrix.py
-```
-
-`mc-bump.py` there follows Minecraft releases only, see
-[Versions and compatibility](Versions-and-compatibility#release-candidates-and-snapshots).
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 </details>
 

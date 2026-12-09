@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Run the version matrix, escalating the frozen dependencies when it fails.
 
+A build that failed inside the build plugin (fabric-loom) moves the plugin and
+its Gradle wrapper first, see lib/matrix.py.
+
 Usable locally, from the mod repository:
 
     python3 /path/to/mc-bump/scripts/test-with-escalation.py

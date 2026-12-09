@@ -38,10 +38,9 @@ config ──┬── unit-tests      pure JVM logic, seconds
 | `mc-bump-ref` | `v2` | Which mc-bump to run. Only worth changing to test mc-bump itself from a branch. |
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
 
-`spatulox-minecraft/mc-bump/.github/workflows/ci.yml@v1`, where `mc-bump-ref`
-defaults to `v1`. The same goes for `auto-update` and `release`.
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 </details>
 
@@ -131,7 +130,9 @@ whole matrix after each dependency bump.
 | `force` | boolean | `false` | Continue even if the repo is already on that version. |
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 `minecraft-version` empty means the latest Mojang **release**.
 
@@ -237,7 +238,9 @@ Four guards, all cheap, before the expensive matrix starts:
    here, or a ninety minute one after the matrix.
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 Three guards: already released, version proven, tokens. There is no channel
 guard, so every merged `minecraft_version` is published as a release: no

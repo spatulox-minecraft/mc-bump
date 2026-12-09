@@ -15,18 +15,9 @@ jobs:
 ```
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
 
-`@v1` follows Minecraft releases only: no release candidates, no snapshots.
-Existing callers keep working as they are. Moving up is described in
-[Migrating](Migrating#from-v1-to-v2).
-
-```yaml
-jobs:
-  ci:
-    uses: spatulox-minecraft/mc-bump/.github/workflows/ci.yml@v1
-    secrets: inherit
-```
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 </details>
 

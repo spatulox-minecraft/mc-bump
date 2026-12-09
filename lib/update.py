@@ -27,10 +27,13 @@ from .common import Failure
 from .config import Project
 from .gradle import (
     read_property,
+    read_wrapper_gradle_version,
     set_property,
     split_supported,
+    wrapper_for,
     write_preserving_final_newline,
 )
+from .loaders.base import BuildEnv
 from .versions import (
     compat_bounds,
     series_of,
@@ -381,4 +384,77 @@ def bump_dependency(project: Project, role: str, dry_run: bool, log) -> dict:
     result["status"] = f"bumped-{label}"
     log(f"{label}: {previous} -> {resolved} (Minecraft {minecraft_version})")
     log("  the mod metadata is untouched: the floor is written by --mark-supported.")
+    return result
+
+
+def bump_buildtool(project: Project, dry_run: bool, log) -> dict:
+    """Move the build plugin to its newest release, and the Gradle wrapper with it.
+
+    Called only after a matrix that failed INSIDE the build plugin
+    (Loader.buildtool_failure). The newest release of any line, not of the
+    current one: the fix for a new Minecraft version tends to land in the next
+    line only. Bounded by java_version, which comes from Minecraft.
+
+    No floor is ever written for it: the build plugin is not in the jar, a
+    player never runs it.
+
+    status is "already-latest" when the mod already builds with the newest
+    plugin the build's Java can run.
+    """
+    loader = project.loader
+    gradle_key = loader.gradle_keys["buildtool"]
+
+    original = _properties(project)
+    minecraft_version = read_property(original, "minecraft_version")
+    if not minecraft_version:
+        raise Failure("minecraft_version missing from gradle.properties")
+    java_raw = read_property(original, "java_version") or ""
+    previous = read_property(original, gradle_key)
+    previous_gradle = read_wrapper_gradle_version(project.paths)
+
+    resolved = loader.newest_buildtool(
+        minecraft_version,
+        BuildEnv(
+            buildtool=previous,
+            gradle=previous_gradle,
+            java=int(java_raw) if java_raw.isdigit() else None,
+        ),
+    )
+    if resolved is None or not resolved.buildtool:
+        raise Failure(f"the {loader.name} loader cannot escalate its build plugin")
+
+    result = {
+        "status": "already-latest",
+        "minecraft_version": minecraft_version,
+        "gradle_key": gradle_key,
+        f"previous_{gradle_key}": previous,
+        gradle_key: resolved.buildtool,
+        "previous_gradle_version": previous_gradle,
+        "gradle_version": previous_gradle,
+    }
+
+    if resolved.buildtool == previous:
+        log(f"{gradle_key} is already on the newest release, {previous}.")
+        return result
+
+    # Read (and checksum) the new wrapper before writing anything, so a network
+    # failure leaves the mod as it was rather than half escalated.
+    new_wrapper = (
+        wrapper_for(project.paths, resolved.gradle)
+        if resolved.gradle and previous_gradle
+        else None
+    )
+
+    _write_properties(
+        project, original, set_property(original, gradle_key, resolved.buildtool), dry_run
+    )
+    if new_wrapper is not None:
+        if not dry_run:
+            project.paths.gradle_wrapper.write_text(new_wrapper, encoding="utf-8")
+        result["gradle_version"] = resolved.gradle
+
+    result["status"] = "bumped-buildtool"
+    log(f"{gradle_key}: {previous} -> {resolved.buildtool} (Minecraft {minecraft_version})")
+    if new_wrapper is not None:
+        log(f"  Gradle wrapper: {previous_gradle} -> {resolved.gradle}")
     return result

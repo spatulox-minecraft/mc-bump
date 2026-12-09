@@ -251,6 +251,34 @@ def _newest_in_line(
     )
     if not ordered:
         raise Failure(f"no stable {label} release in the {line} line")
+    return _newest_runnable(ordered, requirements, java, f"{label} {line}.x")
+
+
+def newest_release(
+    candidates: list[str],
+    requirements: Callable[[str], Requirements | None],
+    java: int | None,
+    label: str,
+) -> str:
+    """The newest release of ANY line the build's Java can run.
+
+    For the escalation, not for an update: a build plugin that fails on its own
+    code is not fixed by the newest patch of its line when the fix only landed
+    in the next one (fabric-loom 1.18.x never got the 26.4 LWJGL fix of 1.19).
+    """
+    ordered = sorted(set(candidates), key=version_numbers, reverse=True)
+    if not ordered:
+        raise Failure(f"no stable {label} release")
+    return _newest_runnable(ordered, requirements, java, f"stable {label} release")
+
+
+def _newest_runnable(
+    ordered: list[str],
+    requirements: Callable[[str], Requirements | None],
+    java: int | None,
+    what: str,
+) -> str:
+    """The first of `ordered` (newest first) whose declared Java the build has."""
     unknown = None
     for version in ordered:
         plugin = requirements(version)
@@ -260,9 +288,7 @@ def _newest_in_line(
             return version
     if unknown:
         return unknown
-    raise Failure(
-        f"every {label} {line}.x requires a newer Java than java_version {java}"
-    )
+    raise Failure(f"every {what} requires a newer Java than java_version {java}")
 
 
 # --------------------------------------------------------------------------

@@ -122,8 +122,8 @@ emptied and the sync would otherwise wipe every page.
 
 ## Releasing
 
-The pipelines are consumed as `@v2`, a tag on the v2 line, and `@v1` on the
-`release/v1` branch. A change that breaks a mod's existing `.github/mc-bump.yml`, whether a
+The pipelines are consumed as `@v2`, a tag on the v2 line. `@v1`, on the
+`release/v1` branch, is **deprecated**: the docs tell mods not to use it. A change that breaks a mod's existing `.github/mc-bump.yml`, whether a
 removed key, a changed default or a stricter schema, is a v3 and not a v2 move.
 Mods pin `@v2` precisely so their CI does not change under them on a Monday
 morning.
@@ -136,7 +136,9 @@ git tag -fa v2 -m "mc-bump v2" <commit>
 git push -f origin v2
 ```
 
-`release/v1` is moved the same way with `v1`. It takes fixes, never features.
+`release/v1` takes nothing any more, neither features nor fixes: a mod that
+needs a fix moves to v2. Only the weekly toolchain refresh below still moves
+`v1`, so that a mod which has not migrated yet keeps building in the meantime.
 
 The toolchain table (`lib/loaders/fabric_toolchain.json`) is refreshed every
 Monday by `internal-toolchain.yml`, on `main` and on `release/v1`. When it

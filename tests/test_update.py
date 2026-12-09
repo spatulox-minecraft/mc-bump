@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest import mock
 
 from lib import update
 from lib.common import Failure
+from lib.loaders.base import BuildEnv, Resolved
 
 from .helpers import PROPERTIES, ModRepoTestCase, SILENT
 
@@ -238,6 +240,93 @@ class ModVersionFormatTest(ModRepoTestCase):
                 self.project, "26.2", "1.17.18", 25, dry_run=False, log=SILENT
             )
         self.assertIn("version.format", str(caught.exception))
+
+
+WRAPPER = """\
+distributionBase=GRADLE_USER_HOME
+distributionUrl=https\\://services.gradle.org/distributions/gradle-9.7.1-bin.zip
+zipStorePath=wrapper/dists
+"""
+
+
+class BumpBuildtoolTest(ModRepoTestCase):
+    """The build plugin rung: Loom moves, the wrapper follows, nothing else."""
+
+    def setUp(self):
+        super().setUp()
+        self.project.paths.gradle_wrapper.parent.mkdir(parents=True)
+        self.project.paths.gradle_wrapper.write_text(WRAPPER, encoding="utf-8")
+        self.asked: list[tuple[str, BuildEnv]] = []
+
+    def offer(self, buildtool, gradle):
+        def newest_buildtool(minecraft, env):
+            self.asked.append((minecraft, env))
+            return Resolved(buildtool=buildtool, gradle=gradle)
+
+        patcher = mock.patch.object(self.project.loader, "newest_buildtool", newest_buildtool)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def wrapper(self):
+        return self.project.paths.gradle_wrapper.read_text(encoding="utf-8")
+
+    def test_loom_and_the_wrapper_move(self):
+        self.offer("1.19.7", "9.8.0")
+        result = update.bump_buildtool(self.project, dry_run=False, log=SILENT)
+
+        self.assertEqual(result["status"], "bumped-buildtool")
+        self.assertEqual(self.prop("loom_version"), "1.19.7")
+        self.assertIn("gradle-9.8.0-bin.zip", self.wrapper())
+        self.assertEqual(
+            (result["previous_loom_version"], result["loom_version"]), ("1.17.18", "1.19.7")
+        )
+        self.assertEqual(
+            (result["previous_gradle_version"], result["gradle_version"]), ("9.7.1", "9.8.0")
+        )
+
+    def test_it_asks_with_what_the_mod_builds_with_today(self):
+        self.offer("1.19.7", "9.8.0")
+        update.bump_buildtool(self.project, dry_run=False, log=SILENT)
+        self.assertEqual(
+            self.asked, [("26.1.1", BuildEnv(buildtool="1.17.18", gradle="9.7.1", java=25))]
+        )
+
+    def test_the_frozen_dependencies_and_the_metadata_stay(self):
+        self.offer("1.19.7", "9.8.0")
+        update.bump_buildtool(self.project, dry_run=False, log=SILENT)
+        self.assertEqual(self.prop("loader_version"), "0.19.3")
+        self.assertEqual(self.prop("fabric_api_version"), "0.155.2+26.1.1")
+        self.assertEqual(self.depends("fabric-api"), "*")
+        self.assertEqual(self.depends("fabricloader"), ">=0.18.4")
+
+    def test_a_wrapper_already_enough_is_left_alone(self):
+        self.offer("1.19.7", "9.7.1")
+        result = update.bump_buildtool(self.project, dry_run=False, log=SILENT)
+        self.assertEqual(self.wrapper(), WRAPPER)
+        self.assertEqual(result["gradle_version"], "9.7.1")
+
+    def test_nothing_newer_is_already_latest(self):
+        self.offer("1.17.18", "9.7.1")
+        result = update.bump_buildtool(self.project, dry_run=False, log=SILENT)
+        self.assertEqual(result["status"], "already-latest")
+        self.assertEqual(self.prop("loom_version"), "1.17.18")
+
+    def test_dry_run_writes_nothing(self):
+        self.offer("1.19.7", "9.8.0")
+        before = self.properties_file.read_text(encoding="utf-8")
+        result = update.bump_buildtool(self.project, dry_run=True, log=SILENT)
+        self.assertEqual(result["status"], "bumped-buildtool")
+        self.assertEqual(self.properties_file.read_text(encoding="utf-8"), before)
+        self.assertEqual(self.wrapper(), WRAPPER)
+
+    def test_a_loader_without_the_rung_is_an_error(self):
+        patcher = mock.patch.object(
+            self.project.loader, "newest_buildtool", lambda minecraft, env: None
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        with self.assertRaises(Failure):
+            update.bump_buildtool(self.project, dry_run=False, log=SILENT)
 
 
 if __name__ == "__main__":

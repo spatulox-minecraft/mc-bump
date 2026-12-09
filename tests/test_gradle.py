@@ -10,10 +10,13 @@ from lib.common import Failure
 from lib.gradle import (
     ModPaths,
     gradle_version_key,
+    RootCause,
     read_wrapper_gradle_version,
+    root_cause,
     with_wrapper_gradle_version,
     wrapper_for,
 )
+from tests.helpers import COMPILE_FAILURE_LOG, LOOM_FAILURE_LOG
 
 WRAPPER = """\
 distributionBase=GRADLE_USER_HOME
@@ -109,6 +112,79 @@ class GradleVersionKeyTest(unittest.TestCase):
     def test_a_release_candidate_sorts_just_below_its_release(self):
         self.assertLess(gradle_version_key("9.7.0-rc-1"), gradle_version_key("9.7.0"))
         self.assertGreater(gradle_version_key("9.7.0-rc-1"), gradle_version_key("9.6.9"))
+
+
+class RootCauseTest(unittest.TestCase):
+    """Which exception a failed build is really about, and whose code threw it."""
+
+    def test_the_innermost_cause_and_its_first_frame_outside_the_jdk(self):
+        cause = root_cause(LOOM_FAILURE_LOG)
+        self.assertEqual(
+            cause.exception, 'java.lang.NumberFormatException: For input string: "3-mojang"'
+        )
+        self.assertTrue(
+            cause.frame.startswith(
+                "net.fabricmc.loom.configuration.providers.minecraft.library.LibraryContext."
+            ),
+            cause.frame,
+        )
+
+    def test_a_trace_without_jdk_frames_reads_the_same(self):
+        """The trace as it reached the pull request of ExtendedTimePotion#9."""
+        log = "\n".join(
+            line for line in LOOM_FAILURE_LOG.splitlines() if "java.base/" not in line
+        )
+        self.assertTrue(root_cause(log).frame.startswith("net.fabricmc.loom."))
+
+    def test_a_compile_error_ends_in_gradle(self):
+        cause = root_cause(COMPILE_FAILURE_LOG)
+        self.assertIn("CompilationFailedException", cause.exception)
+        self.assertTrue(cause.frame.startswith("org.gradle."))
+
+    def test_without_a_caused_by_the_exception_itself_is_the_root(self):
+        log = (
+            "* Exception is:\n"
+            "java.lang.IllegalStateException: boom\n"
+            "\tat net.fabricmc.loom.Foo.bar(Foo.java:1)\n"
+        )
+        self.assertEqual(
+            root_cause(log),
+            RootCause("java.lang.IllegalStateException: boom", "net.fabricmc.loom.Foo.bar(Foo.java:1)"),
+        )
+
+    def test_only_the_last_failure_section_counts(self):
+        """A stack trace logged earlier, by a plugin warning say, is not the failure."""
+        earlier = (
+            "* Exception is:\n"
+            "Caused by: java.lang.RuntimeException: logged and recovered\n"
+            "\tat net.fabricmc.loom.Foo.bar(Foo.java:1)\n\n"
+        )
+        self.assertTrue(root_cause(earlier + COMPILE_FAILURE_LOG).frame.startswith("org.gradle."))
+
+    def test_without_the_failure_section_the_last_caused_by_is_used(self):
+        """No --stacktrace, or a log cut short: the best available answer."""
+        log = LOOM_FAILURE_LOG.replace("* Exception is:", "")
+        self.assertTrue(root_cause(log).frame.startswith("net.fabricmc.loom."))
+
+    def test_a_cause_with_only_shared_frames_has_no_frame(self):
+        log = "* Exception is:\nCaused by: java.io.IOException: gone\n\t... 12 more\n"
+        self.assertEqual(root_cause(log), RootCause("java.io.IOException: gone", None))
+
+    def test_a_suppressed_cause_is_not_the_root(self):
+        log = (
+            "* Exception is:\n"
+            "Caused by: java.lang.IllegalStateException: real\n"
+            "\tat org.gradle.Foo.bar(Foo.java:1)\n"
+            "\tSuppressed: java.lang.RuntimeException: side\n"
+            "\t\tCaused by: java.lang.Error: nested\n"
+            "\t\t\tat net.fabricmc.loom.Foo.bar(Foo.java:1)\n"
+        )
+        self.assertEqual(root_cause(log).exception, "java.lang.IllegalStateException: real")
+
+    def test_no_trace_at_all(self):
+        self.assertIsNone(root_cause("BUILD FAILED in 1s\n"))
+        self.assertIsNone(root_cause(""))
+
 
 
 if __name__ == "__main__":

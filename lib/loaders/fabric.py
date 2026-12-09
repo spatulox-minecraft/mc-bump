@@ -14,8 +14,15 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from ..common import Failure, get_json, http_get
-from ..gradle import ModPaths, read_json, write_json
-from ..toolchain import Requirements, Toolchain, load_table, plan_toolchain
+from ..gradle import ModPaths, read_json, root_cause, write_json
+from ..toolchain import (
+    Requirements,
+    Toolchain,
+    load_table,
+    newest_release,
+    plan_toolchain,
+    satisfies,
+)
 from ..versions import parse_version
 from .base import BuildEnv, Loader, Resolved, Rung
 
@@ -33,6 +40,9 @@ MOD_ID_RE = re.compile(r"[a-z][a-z0-9_-]{1,63}")
 # The two id shapes Mojang uses for pre-releases and release candidates.
 DATE_BASED_ID = re.compile(r"(\d+\.\d+(?:\.\d+)?)-(snapshot|pre|rc)-(\d+)")
 LEGACY_PRE_ID = re.compile(r"(\d+\.\d+(?:\.\d+)?)-(pre|rc)(\d+)")
+
+# Where a stack frame has to be for a failed build to be Loom's fault.
+LOOM_PACKAGE = "net.fabricmc.loom."
 
 # Gradle Module Metadata of one Loom version: what it needs to run.
 LOOM_MODULE = "https://maven.fabricmc.net/net/fabricmc/fabric-loom/{v}/fabric-loom-{v}.module"
@@ -137,6 +147,47 @@ class FabricLoader(Loader):
             requirements=self._loom_requirements,
             label="fabric-loom",
             pinned=pinned,
+        )
+
+    # -- the build plugin rung ----------------------------------------------
+    def buildtool_failure(self, build_log: str) -> str | None:
+        """A failed build whose root exception was thrown by fabric-loom itself.
+
+        The innermost exception's first frame outside the JDK must be Loom's.
+        A compile error, an unresolved dependency or a broken build script all
+        end in Gradle's or javac's frames, never in Loom's, so they go down the
+        normal ladder. The 26.4 case this exists for:
+
+            Caused by: java.lang.NumberFormatException: For input string: "3-mojang"
+                at net.fabricmc.loom.configuration.providers.minecraft.library.LibraryContext...
+        """
+        cause = root_cause(build_log)
+        if cause is None or cause.frame is None:
+            return None
+        if not cause.frame.startswith(LOOM_PACKAGE):
+            return None
+        return cause.exception
+
+    def newest_buildtool(self, minecraft_version: str, env: BuildEnv) -> Resolved:
+        newest = newest_release(
+            self._stable_looms(), self._loom_requirements, env.java, "fabric-loom"
+        )
+        if env.buildtool and satisfies(env.buildtool, newest):
+            return Resolved(
+                buildtool=env.buildtool,
+                gradle=env.gradle,
+                extra={"buildtool_note": "already the newest", "gradle_note": "unchanged"},
+            )
+        # Pinning the newest reuses the whole wrapper decision: the wrapper goes
+        # to the highest of what the table and that Loom declare, never down.
+        plan = self._toolchain(minecraft_version, env, newest)
+        return Resolved(
+            buildtool=plan.buildtool,
+            gradle=plan.gradle,
+            extra={
+                "buildtool_note": "escalated after a fabric-loom error",
+                "gradle_note": plan.gradle_note,
+            },
         )
 
     def escalation_rungs(self) -> list[Rung]:
