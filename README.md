@@ -67,6 +67,10 @@ Full setup, including what your `gradle.properties` and `build.gradle` must
 already have:
 **[Getting Started](https://github.com/spatulox-minecraft/mc-bump/wiki/Getting-Started)**.
 
+> **`@v1` is deprecated: do not use it.** It is no longer maintained. A v1 config
+> runs unchanged on `@v2`, see
+> [Migrating](https://github.com/spatulox-minecraft/mc-bump/wiki/Migrating#from-v1-to-v2).
+
 ## Documentation
 
 | | |

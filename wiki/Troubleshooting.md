@@ -115,7 +115,9 @@ Without this guard the whole matrix would happily boot the same version three
 times and report green.
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 `the server booted Minecraft 26.3 Release Candidate 3 while 26.3-rc-3 was
 expected`: v1 compares the id to the name Minecraft logs, and they only match for

@@ -66,7 +66,9 @@ leads to through a table only the loader has, and a wrong guess is a mod the
 loader silently never loads. Mojang stopped shipping that shape with 26.1.
 
 <details>
-<summary>@v1</summary>
+<summary>@v1 (deprecated)</summary>
+
+> **Deprecated: do not use `@v1`.** The v1 line is no longer maintained. Move to `@v2`: a v1 config runs on it unchanged, see [Migrating](Migrating#from-v1-to-v2).
 
 Only Minecraft releases are followed. Forcing a release candidate through the
 `minecraft-version` input does not work end to end:
