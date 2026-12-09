@@ -37,6 +37,12 @@ BOOTED_VERSION = re.compile(r"Starting minecraft server version (.+)$", re.MULTI
 # request, where it would push the message itself off the screen.
 LOG_PREFIX = re.compile(r"^\[[0-9:.]+\] \[[^\]]*\]:? (?:\([^)]*\) )?")
 
+#: Seconds to wait, once "Done" is in the log, for the lines tests.server.expect
+#: and expect-count look for. A mod logging from its server-started callback
+#: writes them just AFTER "Done": reading the log the moment "Done" appears
+#: raced them, and a fast boot (1.2s on a CI runner) failed a healthy mod.
+EXPECT_GRACE = 30
+
 #: Lines kept per report pattern: a pattern that matches every line of the log
 #: must not turn the pull request into a copy of it.
 REPORT_LINES_PER_PATTERN = 50
@@ -201,6 +207,59 @@ def check_log(test: ServerTest, log_text: str, log=print) -> None:
         log(f"==> Counted: {actual} (expected: {expected_count}) for '{in_log}'")
         if actual != str(expected_count):
             raise Failure(f"{message}: {actual} instead of {expected_count}")
+
+
+def expectations_met(test: ServerTest, log_text: str) -> bool:
+    """Is every line tests.server.expect and expect-count look for in the log yet?
+
+    Presence only: whether the counts are right is check_log()'s business, once
+    there is something to compare.
+    """
+    server = test.server
+    for index, rule in enumerate(server["expect"]):
+        matcher = compile_pattern(
+            rule.get("pattern"), rule.get("regex"), where=f"tests.server.expect[{index}]"
+        )
+        if not matcher.search(log_text):
+            return False
+    for index, rule in enumerate(server["expect-count"]):
+        matcher = compile_pattern(
+            rule.get("pattern"),
+            rule.get("regex"),
+            where=f"tests.server.expect-count[{index}]",
+            need_capture=True,
+        )
+        if not matcher.search(log_text):
+            return False
+    return True
+
+
+def wait_for_expectations(
+    test: ServerTest,
+    read,
+    alive,
+    *,
+    grace: float = EXPECT_GRACE,
+    clock=time.monotonic,
+    sleep=time.sleep,
+    log=print,
+):
+    """The log, once it holds what the mod is expected to say, or once waiting is pointless.
+
+    Stops early when the server died (nothing more is coming) and after `grace`
+    seconds at most: check_log() then reports what is missing, as before. A mod
+    whose lines were all logged before "Done" does not wait at all.
+    """
+    deadline = clock() + grace
+    log_text = read()
+    waited = False
+    while not expectations_met(test, log_text) and alive() and clock() < deadline:
+        if not waited:
+            log(f"==> Waiting up to {grace:g}s for the lines the mod logs after startup...")
+            waited = True
+        sleep(0.5)
+        log_text = read()
+    return log_text
 
 
 def extract_report(test: ServerTest, log_text: str) -> list[str]:
@@ -457,8 +516,12 @@ def run(test: ServerTest) -> None:
                 raise fail("the server stopped before it finished starting")
 
             print("==> Server started.")
-            log_text = log_path.read_text(encoding="utf-8", errors="replace")
             try:
+                log_text = wait_for_expectations(
+                    test,
+                    read=lambda: log_path.read_text(encoding="utf-8", errors="replace"),
+                    alive=lambda: process.poll() is None,
+                )
                 check_log(test, log_text)
             except Failure as error:
                 raise fail(str(error)) from None

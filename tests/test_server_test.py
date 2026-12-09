@@ -28,6 +28,8 @@ from lib.server_test import (
     _terminate,
     check_log,
     count_in_source,
+    expectations_met,
+    wait_for_expectations,
     extract_report,
     write_report,
 )
@@ -221,6 +223,60 @@ class ExpectCountTest(CheckLogTestCase):
             encoding="utf-8",
         )
         self.test()  # still 50, not 51
+
+
+class WaitForExpectationsTest(CheckLogTestCase):
+    """A mod logging from its server-started callback writes AFTER "Done"."""
+
+    UP_TO_DONE = GOOD_LOG.replace(
+        "[13:48:19] [main/INFO] (extended-time-potion) Registered 50 potions\n", ""
+    ).replace("[13:48:22] [main/INFO] (extended-time-potion) Brewing mixes registered\n", "")
+
+    def server_test(self) -> ServerTest:
+        return ServerTest(project=self.project, log=Path("server-test.log"))
+
+    def wait(self, reads: list[str], alive=lambda: True, grace: float = 30):
+        clock = [0.0]
+        texts = iter(reads)
+        last = [reads[0]]
+
+        def read():
+            last[0] = next(texts, last[0])
+            return last[0]
+
+        def sleep(seconds):
+            clock[0] += seconds
+
+        result = wait_for_expectations(
+            self.server_test(), read, alive, grace=grace, clock=lambda: clock[0], sleep=sleep,
+            log=lambda *_: None,
+        )
+        return result, clock[0]
+
+    def test_the_fixture_is_the_race(self):
+        """What the CI read: "Done" there, the callback's lines not yet."""
+        self.assertFalse(expectations_met(self.server_test(), self.UP_TO_DONE))
+        self.assertTrue(expectations_met(self.server_test(), GOOD_LOG))
+
+    def test_lines_arriving_after_done_are_waited_for(self):
+        text, waited = self.wait([self.UP_TO_DONE, self.UP_TO_DONE, GOOD_LOG])
+        self.assertEqual(text, GOOD_LOG)
+        self.assertEqual(waited, 1.0)
+        self.test(text)  # and check_log is then satisfied
+
+    def test_everything_already_there_does_not_wait(self):
+        _, waited = self.wait([GOOD_LOG])
+        self.assertEqual(waited, 0)
+
+    def test_it_gives_up_after_the_grace_period(self):
+        """Then check_log names what is missing, as it always did."""
+        text, waited = self.wait([self.UP_TO_DONE], grace=5)
+        self.assertEqual(waited, 5)
+        self.rejects(text, "never")
+
+    def test_a_dead_server_is_not_waited_for(self):
+        _, waited = self.wait([self.UP_TO_DONE], alive=lambda: False)
+        self.assertEqual(waited, 0)
 
 
 class ReportTest(CheckLogTestCase):
