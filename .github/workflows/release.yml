@@ -305,7 +305,7 @@ jobs:
         if: steps.marker.outputs.skip != 'true' && inputs.dry-run == true
         run: |
           chmod +x gradlew
-          ./gradlew build --stacktrace
+          ./gradlew assemble --stacktrace
           echo "### Dry run: Modrinth upload skipped." >> "$GITHUB_STEP_SUMMARY"
 
       # AFTER the upload, for the same reason the release tag is pushed after the
@@ -366,7 +366,7 @@ jobs:
         if: steps.marker.outputs.skip != 'true' && inputs.dry-run == true
         run: |
           chmod +x gradlew
-          ./gradlew build --stacktrace
+          ./gradlew assemble --stacktrace
           echo "### Dry run: CurseForge upload skipped." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Mark it as published
@@ -519,12 +519,18 @@ jobs:
 
       # The matrix keeps logs, not jars, and on a replay it is skipped
       # altogether, so the release builds its own artifacts.
+      #
+      # `assemble`, not `build`: the jars are the same, `build` only adds
+      # `check` (compiling and running the tests). The matrix already did that,
+      # and here it only meant downloading JUnit from Maven Central once more —
+      # which a 429 Too Many Requests turned into a release published on the
+      # stores but missing on GitHub.
       - name: Build the jars
         if: steps.marker.outputs.skip != 'true'
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew build --stacktrace
+          ./gradlew assemble --stacktrace
 
           # The sources jar only exists when the build script asks for it
           # (`java { withSourcesJar() }`). Its absence is a warning below, not a
