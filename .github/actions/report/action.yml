@@ -28,6 +28,12 @@ inputs:
   log:
     description: Path to the log file to attach
     required: true
+  facts:
+    description: >
+      Optional path to the lines tests.server.report extracted
+      (server-test-<version>.report.txt). Shown in the report whatever the
+      outcome. A missing file is not an error: most mods ask for nothing.
+    default: ""
   retention-days:
     description: How long to keep the artifact
     default: "7"
@@ -50,6 +56,7 @@ runs:
         REPORT_OUTCOME: ${{ inputs.outcome }}
         REPORT_NOTE: ${{ inputs.note }}
         REPORT_LOG: ${{ inputs.log }}
+        REPORT_FACTS: ${{ inputs.facts }}
       run: |
         set -euo pipefail
         # Accumulating directory, one subdirectory per test: several calls in the
@@ -74,6 +81,10 @@ runs:
           cp "$REPORT_LOG" "$TARGET/log.txt"
         else
           echo "(no log file at $REPORT_LOG)" > "$TARGET/log.txt"
+        fi
+
+        if [ -n "$REPORT_FACTS" ] && [ -f "$REPORT_FACTS" ]; then
+          cp "$REPORT_FACTS" "$TARGET/facts.txt"
         fi
 
     - name: Upload

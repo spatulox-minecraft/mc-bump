@@ -211,6 +211,55 @@ class TestReportTest(unittest.TestCase):
         self.assertEqual(report.test_report([]), "")
 
 
+class FactsTest(unittest.TestCase):
+    """tests.server.report lines: on the page whatever the outcome."""
+
+    def test_a_green_test_shows_its_lines(self):
+        rendered = report.test_report([
+            report.Block(
+                title="Build + server — Minecraft 26.4", kind="server", failed=False,
+                facts=("Potion coverage: 26/26",),
+            )
+        ])
+        self.assertIn("### Mod report", rendered)
+        self.assertIn("**Build + server — Minecraft 26.4**", rendered)
+        self.assertIn("Potion coverage: 26/26", rendered)
+        self.assertNotIn("<details>", rendered)
+
+    def test_the_section_sits_between_the_table_and_the_logs(self):
+        rendered = report.test_report([
+            report.Block(title="Headless server — 26.4", log="boom", kind="server",
+                         facts=("Potion coverage: 25/26",)),
+        ])
+        self.assertLess(rendered.index("| test | result |"), rendered.index("### Mod report"))
+        self.assertLess(rendered.index("### Mod report"), rendered.index("<details>"))
+
+    def test_no_lines_no_section(self):
+        rendered = report.test_report([report.Block(title="Unit tests", kind="unit", failed=False)])
+        self.assertNotIn("Mod report", rendered)
+
+    def test_collect_reads_the_facts_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            write_report(directory, "matrix-26.4", title="Server", kind="server", failed=False)
+            (directory / "failure-report-matrix-26.4" / "facts.txt").write_text(
+                "Potion coverage: 26/26\n\n", encoding="utf-8"
+            )
+            [block] = report.collect(directory)
+        self.assertEqual(block.facts, ("Potion coverage: 26/26",))
+
+    def test_the_sequential_matrix_reads_them_next_to_the_server_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "server-test-26.4.report.txt").write_text("Potion coverage: 26/26\n")
+            (root / "server-test-26.3.report.txt").write_text("stale, from an earlier pass\n")
+            blocks = report.blocks_from_matrix_status("26.4 ok\n26.3 build\n", root)
+        facts = {block.title: block.facts for block in blocks}
+        self.assertEqual(facts["Build + server — Minecraft 26.4"], ("Potion coverage: 26/26",))
+        # The build failed in this pass, so the server never ran: the file is old.
+        self.assertEqual(facts["Build — Minecraft 26.3"], ())
+
+
 class MatrixStatusTest(unittest.TestCase):
     """The sequential matrix reports through its status file, not through artifacts."""
 

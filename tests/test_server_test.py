@@ -28,6 +28,8 @@ from lib.server_test import (
     _terminate,
     check_log,
     count_in_source,
+    extract_report,
+    write_report,
 )
 
 from .helpers import ModRepoTestCase
@@ -219,6 +221,84 @@ class ExpectCountTest(CheckLogTestCase):
             encoding="utf-8",
         )
         self.test()  # still 50, not 51
+
+
+class ReportTest(CheckLogTestCase):
+    """tests.server.report copies lines, and never decides anything."""
+
+    REPORT = (
+        "    report:\n"
+        '      - pattern: "Potion coverage: *"\n'
+        '      - pattern: "Vanilla potion not extended: *"\n'
+    )
+    LOG = GOOD_LOG + (
+        "[13:48:22] [Server thread/INFO] (extended-time-potion) "
+        "Potion coverage: 25/26 vanilla variants extended\n"
+        "[13:48:22] [Server thread/WARN] (extended-time-potion) "
+        "Vanilla potion not extended: freezing [minecraft:freezing]\n"
+    )
+
+    def setUp(self):
+        self.CONFIG = type(self).CONFIG.replace("  server:\n", "  server:\n" + self.REPORT)
+        super().setUp()
+
+    def server_test(self) -> ServerTest:
+        return ServerTest(project=self.project, log=Path("server-test-26.4.log"))
+
+    def test_the_matching_lines_are_kept_without_their_prefix(self):
+        self.assertEqual(
+            extract_report(self.server_test(), self.LOG),
+            [
+                "Potion coverage: 25/26 vanilla variants extended",
+                "Vanilla potion not extended: freezing [minecraft:freezing]",
+            ],
+        )
+
+    def test_vanillas_own_prefix_is_stripped_too(self):
+        log = "[13:48:22] [Server thread/INFO]: Potion coverage: 26/26\n"
+        self.assertIn("Potion coverage: 26/26", extract_report(self.server_test(), log))
+
+    def test_a_pattern_that_matches_nothing_says_so(self):
+        """Nothing missing and nothing said must not read the same."""
+        lines = extract_report(self.server_test(), GOOD_LOG)
+        self.assertEqual(
+            lines,
+            [
+                "(not reported: Potion coverage: *)",
+                "(not reported: Vanilla potion not extended: *)",
+            ],
+        )
+
+    def test_a_long_list_is_capped(self):
+        log = "".join(f"Vanilla potion not extended: p{i}\n" for i in range(80))
+        lines = extract_report(self.server_test(), log)
+        self.assertEqual(len([line for line in lines if line.startswith("Vanilla")]), 50)
+        self.assertIn("30 more lines", lines[-1])
+
+    def test_it_never_fails_the_test(self):
+        """The report is not an assertion: a log lacking every line still passes."""
+        self.test()
+
+    def test_the_file_sits_next_to_the_log(self):
+        test = self.server_test()
+        (self.root / test.log).write_text(self.LOG, encoding="utf-8")
+        write_report(test)
+        self.assertEqual(test.report_path.name, "server-test-26.4.report.txt")
+        self.assertIn("25/26", test.report_path.read_text(encoding="utf-8"))
+
+    def test_a_config_error_lands_in_the_report_instead_of_raising(self):
+        """write_report runs in a `finally`: raising would hide the real verdict."""
+        self.project.raw["tests"]["server"]["report"] = [{"pattern": "Registered <count>"}]
+        test = self.server_test()
+        (self.root / test.log).write_text(self.LOG, encoding="utf-8")
+        write_report(test)
+        self.assertIn("(report error:", test.report_path.read_text(encoding="utf-8"))
+
+    def test_no_report_asked_writes_no_file(self):
+        self.project.raw["tests"]["server"]["report"] = []
+        test = self.server_test()
+        write_report(test)
+        self.assertFalse(test.report_path.exists())
 
 
 # --------------------------------------------------------------------------

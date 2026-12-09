@@ -115,6 +115,29 @@ class ValidationTest(unittest.TestCase):
             "required",
         )
 
+    def test_a_report_record_takes_a_pattern_or_a_regex(self):
+        project = self._load(
+            CONFIG.replace(
+                "  server:\n",
+                '  server:\n    report:\n      - pattern: "Potion coverage: *"\n'
+                '      - regex: "not extended: (.+)"\n',
+            )
+        )
+        self.assertEqual(len(project.raw["tests"]["server"]["report"]), 2)
+
+    def test_a_report_record_with_both_names_the_two_keys(self):
+        self._rejects(
+            CONFIG.replace(
+                "  server:\n",
+                '  server:\n    report:\n      - pattern: "a"\n        regex: "b"\n',
+            ),
+            "pattern",
+            "regex",
+        )
+
+    def test_report_defaults_to_nothing(self):
+        self.assertEqual(self._load(CONFIG).raw["tests"]["server"]["report"], [])
+
     def test_an_unknown_key_inside_an_expect_record(self):
         self._rejects(
             CONFIG.replace(
