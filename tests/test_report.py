@@ -194,6 +194,10 @@ class TestReportTest(unittest.TestCase):
         self.assertIn("| Headless server — 26.1.1 | :x: |", rendered)
         self.assertIn("| Unit tests | :white_check_mark: |", rendered)
 
+    def test_a_blank_note_adds_no_dash(self):
+        rendered = report.test_report([report.Block(title="Generated data", kind="datagen", note=" ")])
+        self.assertIn("| Generated data | :x: |", rendered)
+
     def test_the_note_qualifies_the_icon(self):
         self.assertIn("| Client gametest | :x: — non blocking |", report.test_report(self.BLOCKS))
 

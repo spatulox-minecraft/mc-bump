@@ -168,7 +168,9 @@ def test_report(blocks: list[Block], log_tail: int = 100, heading: str = "## Tes
     rows = ["| test | result |", "|---|---|"]
     for block in blocks:
         icon = ICON_KO if block.failed else ICON_OK
-        note = f" — {block.note}" if block.note else ""
+        # strip(): the workflows pass ' ' for "no note", since an empty string
+        # in a GitHub expression falls through to the `||` branch.
+        note = f" — {block.note.strip()}" if block.note.strip() else ""
         rows.append(f"| {block.title} | {icon}{note} |")
 
     parts = [heading, "\n".join(rows)]
