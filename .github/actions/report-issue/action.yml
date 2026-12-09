@@ -33,6 +33,13 @@ inputs:
       Status file of the sequential matrix, folded into the same table as the
       other tests. Empty when the pipeline used the GitHub job matrix instead.
     default: ""
+  minecraft-version:
+    description: >
+      Minecraft version the failure is about (the auto-update). The title then
+      names the release it leads to, so every snapshot, pre-release and
+      candidate of 26.4 shares ONE issue, reopened if it was closed. Empty keeps
+      the per-workflow title, which is never reopened.
+    default: ""
   download:
     description: >
       Download the failure-report-* artifacts. False when the reports were
@@ -63,6 +70,7 @@ runs:
         INTRO: ${{ inputs.intro }}
         EXTRA: ${{ inputs.extra }}
         MATRIX_STATUS: ${{ inputs.matrix-status }}
+        MINECRAFT: ${{ inputs.minecraft-version }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
         set -euo pipefail
@@ -71,7 +79,8 @@ runs:
         # spliced into its filter.
         export TITLE
         TITLE="$(PYTHONPATH=.mc-bump python3 -m lib.report --failure-title \
-          --workflow "$GITHUB_WORKFLOW" --ref "$GITHUB_REF_NAME")"
+          --workflow "$GITHUB_WORKFLOW" --ref "$GITHUB_REF_NAME" \
+          --minecraft "$MINECRAFT")"
 
         # --out rather than stdout: the body is markdown full of backticks and
         # quotes, and passing it through a shell variable is exactly how those
@@ -110,11 +119,33 @@ runs:
         # env.TITLE rather than a spliced literal: the title carries the branch
         # name, and a quote in it made jq fail, `|| true` swallow it, and a
         # duplicate issue open on every single run.
-        EXISTING="$(gh issue list --state open --label "$LABEL" --limit 100 \
-          --json number,title -q '.[] | select(.title == env.TITLE) | .number' \
-          | head -n 1 || true)"
+        #
+        # A per-version title (the auto-update) also looks at CLOSED issues: an
+        # issue closed after 26.4-rc-1 was fixed is reopened when 26.4-rc-2
+        # breaks again. Open first, then the most recent. --search only narrows
+        # the list so an old closed issue is not pushed past --limit; the exact
+        # title match below is still what decides. A per-workflow title is
+        # never reopened: "CI — tests failing on master" lives forever, and
+        # reopening it would pile unrelated failures into one thread.
+        STATE=(--state open)
+        if [ -n "$MINECRAFT" ]; then
+          RELEASE="$(PYTHONPATH=.mc-bump python3 -c \
+            'import sys; from lib.versions import target_release_of; print(target_release_of(sys.argv[1]))' \
+            "$MINECRAFT")"
+          STATE=(--state all --search "\"Minecraft $RELEASE\" in:title")
+        fi
 
-        if [ -n "$EXISTING" ]; then
+        read -r EXISTING EXISTING_STATE < <(gh issue list "${STATE[@]}" \
+          --label "$LABEL" --limit 100 --json number,title,state \
+          -q '[.[] | select(.title == env.TITLE)]
+              | sort_by([.state != "OPEN", -.number])
+              | .[0] // empty | "\(.number) \(.state)"') || true
+
+        if [ -n "${EXISTING:-}" ]; then
+          if [ "$EXISTING_STATE" != "OPEN" ]; then
+            gh issue reopen "$EXISTING"
+            echo "Reopened issue #$EXISTING"
+          fi
           gh issue comment "$EXISTING" --body-file issue-body.md
           echo "Commented on existing issue #$EXISTING"
         else

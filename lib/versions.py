@@ -145,6 +145,24 @@ def series_of(version: str) -> str:
     return ".".join(version.split(".")[:2])
 
 
+_TEST_RELEASE = re.compile(r"(.+?)-(?:snapshot|pre|rc)-?\d+")
+
+
+def target_release_of(version: str) -> str:
+    """The release a version leads to: its id without the test-release suffix.
+
+        26.4-snapshot-3, 26.4-pre-1, 26.4-rc-2, 26.4   -> 26.4
+        1.21.11-pre1, 1.21.11-rc1                       -> 1.21.11
+        26.4.1                                          -> 26.4.1
+
+    A hotfix is a release of its own, so 26.4.1 is NOT folded into 26.4. An old
+    snapshot id (25w45a) does not name the release it leads to, and is returned
+    as is: guessing would file its failure under the wrong version.
+    """
+    match = _TEST_RELEASE.fullmatch(version)
+    return match.group(1) if match else version
+
+
 def parse_version(version: str) -> tuple[int, ...] | None:
     """(26, 1, 2) for "26.1.2". None when not purely numeric (snapshots...)."""
     parts = []

@@ -164,6 +164,12 @@ Why the range is widened before the tests, and why the bumps survive a failure:
   branch says your mod does *not* support the new version, and the bumps are
   there as a starting point.
 
+The failure issue is **one per release**: `[auto] Minecraft 26.4 — tests failing
+on master` collects every snapshot, pre-release and candidate of 26.4, one
+comment each, naming the exact version. If it was closed, the next failure of a
+26.4 version **reopens** it. A hotfix (`26.4.1`) gets its own issue. The pull
+request, on the other hand, stays one per exact version.
+
 The branch is `release.branch-prefix` plus the Minecraft version, force-pushed,
 and never deleted.
 
