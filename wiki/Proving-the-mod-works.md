@@ -200,7 +200,6 @@ tests:
   server:
     report:
       - pattern: "Potion coverage: *"
-      - pattern: "Vanilla potion not extended: *"
 ```
 
 | Key | |
@@ -217,7 +216,7 @@ table:
 
 ```
 Potion coverage: 25/26 vanilla variants extended
-Vanilla potion not extended: freezing [minecraft:freezing 1] [minecraft:freezing, minecraft:long_freezing]
+Potion coverage: vanilla potion not extended: freezing [minecraft:freezing 1] [minecraft:freezing, minecraft:long_freezing]
 ```
 ````
 
@@ -228,6 +227,10 @@ A pull request made by hand gets the same lines in the summary of its CI run.
 - **Grouped by pattern**, in the order you list them, each group in log order.
 - **A pattern that matches nothing says so**, as `(not reported: <pattern>)`:
   "nothing missing" and "the mod never said anything" must not look the same.
+  So give lines that may legitimately be absent (one per missing potion) the
+  prefix of a line that is always there (the summary), and match them with one
+  pattern, rather than a pattern of their own that would print
+  `(not reported)` on every healthy run.
 - **50 lines per pattern**, then a count of the rest.
 - **A broken pattern does not fail the test** either: the error is written in
   the report, where it will be read.
