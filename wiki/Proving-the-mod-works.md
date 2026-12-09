@@ -94,6 +94,11 @@ tests:
 | `pattern` **or** `regex` | required, one of the two |
 | `message` | optional, what the failure says |
 
+Lines logged **after** the server is up count too: a mod printing from its
+server-started callback writes just after `Done (…)`, so the log is read again
+until every `expect` and `expect-count` line is there, for 30 seconds at most.
+A mod that logged everything before `Done` does not wait.
+
 `message` is what someone reads at 2am in a failure issue. `"the brewing callback
 never ran"` beats `"pattern not found"`.
 
